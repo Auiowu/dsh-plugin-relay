@@ -35,9 +35,11 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-reporter=spec test/pairing.test.ts test/tls.test.ts test/http.test.ts test/ws.test.ts test/connection.test.ts test/adapter-events.test.ts test/settings.test.ts test/dsh-backend.test.ts",
     "clean": "node scripts/clean.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "verify:bundle": "node scripts/verify-bundle.mjs"
   },
   "devDependencies": {
+    "@deepseek-ai/schemastery": "^3.21.1-alpha.1",
     "@types/node": "^24.19.5",
     "@types/ws": "^8.18.2",
     "ajv": "8.17.1",

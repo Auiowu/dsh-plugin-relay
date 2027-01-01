@@ -8,6 +8,10 @@
 
 - 2027-01-01：新增插件草稿 Release 工作流（`.github/workflows/release.yml`，`Release Plugin`）：push `v*` tag 时构建并创建草稿 GitHub Release（`--draft --generate-notes`，附件 `dist/*.tgz`，同 tag 已存在 Release 时拒绝覆盖）；手动 `workflow_dispatch` 或普通 push 只构建/上传 `dsh-plugin-relay-bundle` artifact，不创建 Release；无签名与 npm 发布配置，分发 D6 待定。已在 `main` 手动冒烟（run `53105863884`：build 成功、release job skipped、未创建 Release）；真实 `v*` tag 触发草稿 Release 路径未实测。
 
+### Fixed
+
+- 2027-01-01：修复打包产物在真实 ESM 环境无法导入的问题（`Dynamic require of "crypto" is not supported`）：`scripts/build.mjs` 通过 esbuild banner 注入 `node:module` 的 `createRequire` 兼容层，使打包的 CJS 依赖（`ws`、`selfsigned`、`@peculiar/x509`、`pkijs` 等）对 Node 内置模块与可选包的 `require()` 正常工作；新增 `scripts/verify-bundle.mjs` 与 `npm run verify:bundle`（真实 ESM 导入、导出断言、假 ctx 的 `apply`、真实 TLS/HTTPS、loopback 配对与清理），CI/发布工作流在 build 后运行并在解包 tarball 后再次校验；`@deepseek-ai/schemastery` 作为 devDependency（`3.21.1-alpha.1`，不打包）用于类型检查与本地/CI 导入冒烟。
+
 ### Changed
 
 - 2027-01-01：文档从“文档与规划阶段”同步为“正式制作 / 首版已实现”：AGENTS、README、DECISIONS、ARCHITECTURE、PROJECT_STRUCTURE、PRODUCT、ROADMAP、TESTING、SECURITY、AI_ONBOARDING、CONTRIBUTING 与 PLUGIN_DEV 状态更新，逐项区分已验证与未验证。

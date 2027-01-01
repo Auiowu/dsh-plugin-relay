@@ -10,9 +10,14 @@ npm ci
 npm run typecheck     # tsc --noEmit
 npm test              # node --test（Node 24 原生 TypeScript 类型擦除，无需 tsx/vitest）
 npm run build         # esbuild -> dist/index.js（单文件 ESM，ws/selfsigned 打包，@deepseek-ai/* 与 Node 内置 external）
+npm run verify:bundle # 构建冒烟：真实 ESM import + apply(fake ctx) + 真实 TLS/HTTPS/loopback 配对 + 清理
 npm run clean
 npm pack --dry-run    # 校验发布内容（prepack 会先 build）
 ```
+
+**ESM 产物与动态 require**：`dist/index.js` 为 ESM，但被打包的 CJS 依赖（`ws`、`selfsigned`、`@peculiar/x509`、`pkijs` 等）会 `require()` Node 内置模块（`crypto`/`util`/`events`/`stream`/`http`/`https`/`tls`/`net`/`zlib` 等）以及 `ws` 的可选原生加速包。真实 ESM 上下文（如 DSH Host 导入）没有全局 `require`，esbuild 的 `__require` helper 会抛 `Dynamic require of "crypto" is not supported`。`scripts/build.mjs` 通过 esbuild `banner` 注入 `import { createRequire as __dshRelayCreateRequire } from 'node:module'; const require = __dshRelayCreateRequire(import.meta.url);`，让 `__require` 使用当前模块的 require；Node 内置模块仍由 Node 原生解析，`@deepseek-ai/*` 保持 external。`@deepseek-ai/schemastery` 仅作为 **devDependency**（与 DSH Desktop 0.4.1-alpha.1 内置版本一致的 `3.21.1-alpha.1`）用于类型检查与本地真实导入冒烟，不打包进产物，运行时仍由 DSH 提供。
+
+`npm run verify:bundle`（`scripts/verify-bundle.mjs`，可传 `dist/index.js` 或解包后的 `package/dist/index.js`）从真实 ESM 文件导入产物（不使用 `node -e` 的 CJS 包装，避免误测到全局 `require`），检查 `apply`/`name`/`inject`/`Config` 导出与默认值，再用假 Cordis ctx（只记录 `ctx.on`/`ctx.effect`，提供空 Host 服务）调用 `apply`，真实生成 TLS 证书并启动 `127.0.0.1` 临时端口的 HTTPS 服务，访问 `/v1/info` 与带本地口令的 `/v1/local/pairing`，最后调用 `ctx.effect` 返回的清理函数；不连接真实 DSH 或用户 profile。CI 在 build 之后运行该脚本，并在 `npm pack` 后解包 `.tgz`、比对解包 `dist/index.js` 与构建产物一致、再对解包产物运行同一冒烟。
 
 测试不需要真实 DSH、外网或真实 profile：协议服务器用 `FakeBackend`，DSH 适配层用假 Host 服务。`protocol/`（main 上的权威契约）存在时，REST/WS 响应会直接用 `protocol/schema/v1/*.schema.json` 做 JSON Schema 校验；可用环境变量 `DSH_RELAY_PROTOCOL_DIR` 指向其他 protocol 副本。
 

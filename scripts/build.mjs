@@ -19,6 +19,13 @@ await build({
   minify: false,
   legalComments: 'eof',
   logLevel: 'info',
+  // Bundled CJS dependencies (ws, selfsigned, @peculiar/x509, pkijs, ...) call require() for Node builtins and
+  // optional native packages. In a real ESM context (DSH Host import) there is no global require, so esbuild's
+  // __require helper would throw `Dynamic require of "crypto" is not supported`. A top-level createRequire shim
+  // makes the helper resolve the current module's require (Node builtins stay external/native).
+  banner: {
+    js: "import { createRequire as __dshRelayCreateRequire } from 'node:module';\nconst require = __dshRelayCreateRequire(import.meta.url);",
+  },
   define: { __DSH_RELAY_VERSION__: JSON.stringify(pkg.version) },
   external: ['@deepseek-ai/*'],
   plugins: [{

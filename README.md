@@ -36,10 +36,11 @@ npm ci
 npm run typecheck
 npm test
 npm run build
+npm run verify:bundle
 npm pack --dry-run
 ```
 
-`npm pack --dry-run` 会触发 `prepack` 构建并列出发布物（当前 10 个文件）；实际打包用 `npm pack`，生成 `dsh-plugin-relay-0.1.0.tgz`。协议契约校验：
+`npm run verify:bundle` 会对构建产物做真实 ESM 导入、`apply`（假 ctx、临时端口/数据目录）与清理冒烟；`npm pack --dry-run` 会触发 `prepack` 构建并列出发布物（当前 10 个文件）；实际打包用 `npm pack`，生成 `dsh-plugin-relay-0.1.0.tgz`。协议契约校验：
 
 ```sh
 cd protocol
@@ -52,7 +53,7 @@ npm run validate
 ## 发布与草稿 Release
 
 - 工作流：[`.github/workflows/release.yml`](.github/workflows/release.yml)，名称 `Release Plugin`；触发于 push 标签 `v*`（如 `v0.1.0`）与手动 `workflow_dispatch`。顶层权限 `contents: read`，仅 `release` job 申请 `contents: write`。
-- `build` job（`Build, test and pack`）：`npm ci` → `npm run typecheck` → `npm test` → `npm run build` → `npm pack --pack-destination dist`，并上传 `dist/*.tgz` 为 Actions 工件 `dsh-plugin-relay-bundle`（保留 14 天）。
+- `build` job（`Build, test and pack`）：`npm ci` → `npm run typecheck` → `npm test` → `npm run build` → `npm run verify:bundle` → `npm pack --pack-destination dist` → 解包校验 `dist/index.js` 一致并再次导入冒烟，随后上传 `dist/*.tgz` 为 Actions 工件 `dsh-plugin-relay-bundle`（保留 14 天）。
 - `release` job（`Draft GitHub Release (tags only)`）：**仅**在 push `v*` tag 时运行；下载上述工件后，用 `gh release create <tag> dist/*.tgz --draft --generate-notes --title "dsh-plugin-relay <tag>"` 创建**草稿** GitHub Release；若同 tag 已存在 Release（草稿或已发布）则拒绝覆盖并失败。
 - **手动 `workflow_dispatch` 或普通 push 只构建并上传 artifact，不创建 Release。** 工作流只创建草稿，不自动发布；无签名配置、无 npm 发布配置，是否/如何分发按 D6（待定）。
 - **冒烟与未验证**：2027-01-01 在 `main` 手动 `workflow_dispatch` 的 `Release Plugin` run `53105863884` 为 success（`build` 成功、`release` job 为 `skipped`，未创建任何 Release）；同日普通 `main` push 的 `Plugin CI` run `53105800991` 为 success。真实 `v*` tag 触发草稿 Release 的路径**尚未实测**，不得写成已验证。
@@ -99,8 +100,8 @@ $headers = @{ "X-DSH-Relay-Protocol" = "1"; "X-DSH-Relay-Local-Token" = $secret 
 
 ## 测试与 CI
 
-- 本地：`npm run typecheck`、`npm test`（105 项 / 8 文件）、`npm run build`、`npm pack --dry-run`；协议：`cd protocol && npm run validate`。
-- CI：[`.github/workflows/ci.yml`](.github/workflows/ci.yml)，工作流 `Plugin CI`，作业/检查名 `Typecheck, test, build, pack (Node 24)`；触发于 `pull_request`、推送 `main` 与 `workflow_dispatch`；步骤为 `npm ci` → typecheck → test → build → `npm pack --dry-run` → `npm pack --pack-destination dist` → 上传 `dist/*.tgz` 为 `dsh-plugin-relay-bundle` 工件。
+- 本地：`npm run typecheck`、`npm test`（105 项 / 8 文件）、`npm run build`、`npm run verify:bundle`、`npm pack --dry-run`；协议：`cd protocol && npm run validate`。
+- CI：[`.github/workflows/ci.yml`](.github/workflows/ci.yml)，工作流 `Plugin CI`，作业/检查名 `Typecheck, test, build, pack (Node 24)`；触发于 `pull_request`、推送 `main` 与 `workflow_dispatch`；步骤为 `npm ci` → typecheck → test → build → `npm run verify:bundle` → `npm pack --dry-run` → `npm pack --pack-destination dist` → 解包校验 tarball 内 `dist/index.js` 与构建产物一致并再次冒烟 → 上传 `dist/*.tgz` 为 `dsh-plugin-relay-bundle` 工件。
 - 发布：[`.github/workflows/release.yml`](.github/workflows/release.yml)，工作流 `Release Plugin`；仅 push `v*` tag 时创建草稿 GitHub Release，手动 `workflow_dispatch` 或普通 push 只构建/上传 artifact，见上「发布与草稿 Release」。
 - 证据与覆盖范围、未覆盖项见 [`docs/TESTING.md`](docs/TESTING.md)。
 
