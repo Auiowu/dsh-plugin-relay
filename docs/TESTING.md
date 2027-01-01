@@ -33,12 +33,15 @@ npm run validate
 
 本次实测输出：`契约校验通过：28/28 个 valid fixtures 通过 schema 与语义检查；5/5 个 invalid fixtures 被正确拒绝；manifest 覆盖全部 fixture 文件。`
 
-## 2. CI 门禁
+## 2. CI/CD 工作流
 
-- 工作流：[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)，名称 `Plugin CI`；作业/检查名 **`Typecheck, test, build, pack (Node 24)`**。
-- 触发：`pull_request`、推送到 `main`、`workflow_dispatch`。
-- 步骤（`ubuntu-latest`，Node 24）：`npm ci` → `npm run typecheck` → `npm test` → `npm run build` → `npm pack --dry-run` → `npm pack --pack-destination dist` → 上传 `dist/*.tgz` 为 Actions 工件 `dsh-plugin-relay-bundle`（`if-no-files-found: error`）。
-- 已核对的运行：PR #3 的 `Plugin CI` run `53103215538`（head `3dc6df8`）为 success；合并后 `main`（`5862e61`）的 `Plugin CI` run `53103531392` 为 success。
+| 工作流 | 文件 | 触发 | 行为 | 已核对的运行 / 验证状态 |
+| --- | --- | --- | --- | --- |
+| `Plugin CI` | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | `pull_request`、push `main`、`workflow_dispatch` | 作业 `Typecheck, test, build, pack (Node 24)`：`npm ci` → typecheck → test → build → `npm pack --dry-run` → `npm pack --pack-destination dist` → 上传 `dist/*.tgz` 为 `dsh-plugin-relay-bundle`（`if-no-files-found: error`） | PR #3 run `53103215538`（head `3dc6df8`）success；`main` `5862e61` run `53103531392` success；`main` `1659c65` run `53105800991` success |
+| `Release Plugin` | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | push 标签 `v*`、`workflow_dispatch` | `build` job `Build, test and pack`：`npm ci` → typecheck → test → build → `npm pack --pack-destination dist` → 上传 `dsh-plugin-relay-bundle`（`dist/*.tgz`，保留 14 天）；`release` job `Draft GitHub Release (tags only)` 仅在 push `v*` tag 时运行，用 `gh release create --draft --generate-notes --title "dsh-plugin-relay <tag>"` 创建草稿 Release 并附 `dist/*.tgz`，同 tag 已有 Release（草稿或已发布）时拒绝覆盖 | 2027-01-01 `main`（`1659c65`）手动 `workflow_dispatch` run `53105863884` success：`build` 成功、`release` job **skipped**、未创建任何 Release；**真实 `v*` tag → 草稿 Release 路径未实测** |
+
+- `Release Plugin` 顶层权限 `contents: read`，仅 `release` job 申请 `contents: write`；手动 `workflow_dispatch` 或普通 push 只构建/上传 artifact，不创建 Release。
+- 工作流只创建草稿，不自动发布；无签名配置、无 npm 发布配置；许可证与分发方式（D6 / P-109）仍待定。
 - `main` 受保护：合并需 PR + 独立评审 + CI 绿，作者不得自行合并；CI 工件不入库。
 
 ## 3. 测试覆盖范围（8 个文件 / 105 项）
@@ -68,6 +71,7 @@ npm run validate
 - 真机端到端（Android App 配对、流式、重连、撤销）；App 端指纹 pin 与契约测试结果。
 - Windows 文件权限（ACL 继承与 0600 chmod 的差异）、真实卸载/升级后的凭据迁移与数据目录清理。
 - 发布/安装体验：`.tgz` 经 DSH 插件管理器安装到真实环境、升级与回滚。
+- 真实 `v*` tag 触发 `Release Plugin` 创建草稿 GitHub Release，以及同 tag 已有 Release 时拒绝覆盖的路径（仅手动 `workflow_dispatch` 冒烟验证了 build 成功与 release job skipped）。
 
 ## 5. 环境矩阵（当前已知）
 

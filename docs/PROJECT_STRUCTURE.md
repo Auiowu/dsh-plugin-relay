@@ -8,6 +8,7 @@
 ```text
 dsh-plugin-relay/
 ├── .github/workflows/ci.yml       # Plugin CI：typecheck、test、build、pack、上传 .tgz 工件
+├── .github/workflows/release.yml  # Release Plugin：v* tag/手动构建 artifact；仅 v* tag 创建草稿 GitHub Release
 ├── .gitignore                     # 忽略 node_modules/、dist/、*.tgz、coverage/、日志等
 ├── AGENTS.md                      # AI / 协作者硬规则（正式制作阶段、命令、PR/评审、隐私路径）
 ├── CHANGELOG.md                   # 用户可见变更记录（0.1.0、文档同步）

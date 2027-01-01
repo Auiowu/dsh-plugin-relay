@@ -112,3 +112,9 @@ DSH Relay（Android APP，另一仓库 Auiowu/DSH-Relay）
 **已验证（自动化测试 + CI）**：模块拆分与注入；REST/WS 路由与错误模型；配对/TTL/失败作废/统一失败体/来源 IP 限流；TLS 首启生成/持久化/损坏或过期轮换与真实 TLS 握手；令牌哈希存储与撤销 fail-closed；本地口令与回环保护；WS hello/版本/首帧超时/关闭码/订阅回放/resync/心跳/背压/16 订阅/2 MiB 帧；消息幂等与并发首请求；设置解析与降级；DSH 适配层用 fake Host 服务的会话/事件/发送/取消/设置；105/105 测试通过；build 与 pack 成功；Plugin CI 通过。
 
 **未验证（不得写成已实现/已验证的运行时结论）**：真实 DSH 进程内加载与 `ctx.effect` 清理、`ctx.on("agent/assistant-stream")` 真实负载、可选服务注入、`@deepseek-ai/schemastery` 在 DSH 中的解析、Plugin Manager 的 locale/详情/图标渲染；真实模型目录与推理档位、冷会话 `resolveAgent`、`observeState` 时序；长历史/冷读性能；真实慢网络压测；多设备并发；真机端到端；Windows ACL 下的文件权限；停用/卸载/升级的真实残留与迁移；App 端指纹 pin 与契约测试结果。详见 [`PLUGIN_DEV.md`](PLUGIN_DEV.md) §7 与 [`TESTING.md`](TESTING.md)。
+
+## 9. CI/CD 与发布产物
+
+- **Plugin CI**（`.github/workflows/ci.yml`）：`pull_request`、push `main`、`workflow_dispatch` 触发；作业 `Typecheck, test, build, pack (Node 24)` 执行 typecheck、test、build、`npm pack --dry-run`、`npm pack --pack-destination dist`，上传 `dist/*.tgz` 为 Actions 工件 `dsh-plugin-relay-bundle`。
+- **Release Plugin**（`.github/workflows/release.yml`）：push 标签 `v*` 与 `workflow_dispatch` 触发；顶层权限 `contents: read`。`build` job `Build, test and pack` 执行 `npm ci`、typecheck、test、build、`npm pack --pack-destination dist` 并上传同名工件（保留 14 天）；`release` job `Draft GitHub Release (tags only)` 仅在 push `v*` tag 时运行（`contents: write`），下载工件后用 `gh release create <tag> dist/*.tgz --draft --generate-notes --title "dsh-plugin-relay <tag>"` 创建草稿 Release，同 tag 已存在 Release（草稿或已发布）时拒绝覆盖。手动 `workflow_dispatch` 或普通 push 只构建/上传 artifact，不创建 Release。
+- 工作流只创建草稿，不自动发布；无签名配置、无 npm 发布配置；分发方式（D6 / P-109）待定。2027-01-01 `main` 手动 `workflow_dispatch` 冒烟 run `53105863884` success（build 成功、release job skipped、未创建 Release）；**真实 `v*` tag 路径未实测**。
