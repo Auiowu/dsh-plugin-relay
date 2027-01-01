@@ -1,6 +1,6 @@
 # 架构说明 — 插件端
 
-> 状态：**首版已实现并合并**（PR #3，`main` 合并提交 `5862e61`，版本 0.1.0；ESM 导入修复 PR #7、多网卡 `advertiseHost` 修复 PR #8 已合并）。本文描述合并时的代码结构。实现与协议已由自动化测试、测试内真实 HTTPS/WSS 与 fake DSH 验证；**用户授权后 `v0.1.0-preview.2` 已安装到其 DSH profile 并激活（applied/enabled/active，真实 import/apply 通过）；真机端到端联调、`ctx.effect` 真实清理与 preview.3 重装后的多网卡选址验证仍在进行中**。详细实现说明见 [`PLUGIN_DEV.md`](PLUGIN_DEV.md)，逐项安全状态见 [`SECURITY.md`](SECURITY.md)。
+> 状态：**首版已实现并合并**（PR #3，`main` 合并提交 `5862e61`，版本 0.1.0；ESM 导入修复 PR #7、多网卡 `advertiseHost` 修复 PR #8 已合并）。本文描述合并时的代码结构。实现与协议已由自动化测试、测试内真实 HTTPS/WSS 与 fake DSH 验证；**用户授权后 `v0.1.0-preview.2` 与 `v0.1.0-preview.3` 已安装到其 DSH profile 并激活（preview.2 确认真实 import/apply；preview.3 确认多网卡 `advertiseHost` 修复：`/v1/local/pairing` 返回的配对 URI host 为默认路由物理网卡地址）；真机完整端到端联调、`ctx.effect` 真实清理与停用/卸载验证仍在进行中**。详细实现说明见 [`PLUGIN_DEV.md`](PLUGIN_DEV.md)，逐项安全状态见 [`SECURITY.md`](SECURITY.md)。
 > 更新日期：2027-01-01
 
 ## 1. 位置与边界
@@ -109,9 +109,9 @@ DSH Relay（Android APP，另一仓库 Auiowu/DSH-Relay）
 
 ## 8. 已验证与未验证
 
-**已验证（自动化测试 + CI）**：模块拆分与注入；REST/WS 路由与错误模型；配对/TTL/失败作废/统一失败体/来源 IP 限流；TLS 首启生成/持久化/损坏或过期轮换与真实 TLS 握手；令牌哈希存储与撤销 fail-closed；本地口令与回环保护；WS hello/版本/首帧超时/关闭码/订阅回放/resync/心跳/背压/16 订阅/2 MiB 帧；消息幂等与并发首请求；设置解析与降级；DSH 适配层用 fake Host 服务的会话/事件/发送/取消/设置；默认路由/回退 `advertiseHost` 选址；110/110 测试通过；build、verify:bundle 与 pack 成功；Plugin CI 通过；真实 DSH 中 preview.2 的授权安装/激活与 ESM import/apply 已确认。
+**已验证（自动化测试 + CI）**：模块拆分与注入；REST/WS 路由与错误模型；配对/TTL/失败作废/统一失败体/来源 IP 限流；TLS 首启生成/持久化/损坏或过期轮换与真实 TLS 握手；令牌哈希存储与撤销 fail-closed；本地口令与回环保护；WS hello/版本/首帧超时/关闭码/订阅回放/resync/心跳/背压/16 订阅/2 MiB 帧；消息幂等与并发首请求；设置解析与降级；DSH 适配层用 fake Host 服务的会话/事件/发送/取消/设置；默认路由/回退 `advertiseHost` 选址；110/110 测试通过；build、verify:bundle 与 pack 成功；Plugin CI 通过；真实 DSH 中 preview.2/preview.3 的授权安装/激活、ESM import/apply 与 preview.3 多网卡 `advertiseHost` 修复（配对 URI host 为默认路由物理网卡地址）已确认；真机只读联调已验证配对成功、真实任务列表（10+ 条）、真实会话历史与工具卡片、真实模型名/推理档（Off/Low/High/Max）渲染与团队不支持置灰。
 
-**未验证（不得写成已实现/已验证的运行时结论）**：`ctx.effect` 真实清理、`ctx.on("agent/assistant-stream")` 真实负载、可选服务注入、Plugin Manager 的 locale/详情/图标渲染；真实模型目录与推理档位、冷会话 `resolveAgent`、`observeState` 时序；长历史/冷读性能；真实慢网络压测；多设备并发；真机端到端；Windows ACL 下的文件权限；停用/卸载/升级的真实残留与迁移；`v0.1.0-preview.3` 重装后的多网卡 `advertiseHost` 选址；App 端指纹 pin 与契约测试结果。详见 [`PLUGIN_DEV.md`](PLUGIN_DEV.md) §7 与 [`TESTING.md`](TESTING.md)。
+**未验证（不得写成已实现/已验证的运行时结论）**：`ctx.effect` 真实清理、`ctx.on("agent/assistant-stream")` 真实负载、可选服务注入、Plugin Manager 的 locale/详情/图标渲染；真实模型目录与推理档位、冷会话 `resolveAgent`、`observeState` 时序；长历史/冷读性能；真实慢网络压测；多设备并发；真机上的真实发送/取消/流式/长时运行与修复版 APK + preview.3 最终复测；Windows ACL 下的文件权限；停用/卸载/升级的真实残留与迁移；App 端指纹 pin 与契约测试结果（preview.3 已确认多网卡 `advertiseHost` 修复，配对 URI host 为默认路由物理网卡地址）。详见 [`PLUGIN_DEV.md`](PLUGIN_DEV.md) §7 与 [`TESTING.md`](TESTING.md)。
 
 ## 9. CI/CD 与发布产物
 

@@ -1,7 +1,7 @@
 # 项目结构
 
 > 更新日期：2027-01-01  
-> 当前状态：协议 v1 与插件首版 0.1.0 已实现并合并（PR #3，`main` `5862e61`；ESM 修复 PR #7、多网卡选址修复 PR #8 已合并）；`v0.1.0-preview.2` 已经用户授权安装到其 DSH profile 并激活（真实 import/apply 通过）；`v0.1.0-preview.3` 待发布/重装，真机端到端联调进行中，未正式发布。
+> 当前状态：协议 v1 与插件首版 0.1.0 已实现并合并（PR #3，`main` `5862e61`；ESM 修复 PR #7、多网卡选址修复 PR #8 已合并）；`v0.1.0-preview.2`/`v0.1.0-preview.3` 已经用户授权安装到其 DSH profile 并激活（preview.2 确认真实 import/apply；preview.3 确认多网卡 `advertiseHost` 修复，配对 URI host 为默认路由物理网卡地址）；真机完整端到端联调、`ctx.effect` 真实清理与停用/卸载验证进行中，未正式发布。
 
 ## 实际目录结构
 

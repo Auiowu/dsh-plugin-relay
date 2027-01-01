@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | M0 文档基线 | 已完成（2026-12-31） | 文档体系与决策基线 |
 | M1 方案决策就绪 | 已完成（2027-01-01） | D1–D5 已确认；工程决定见 P-004–P-009；D6 待定 |
-| M2 协议与技术验证 | 部分完成（协议 v1 已完成；preview.2 真实 DSH 加载/激活已验证） | 协议 v1 已合并（PR #1/#2）；自动化/测试内真实 TLS+WS/fake DSH 已验证；preview.2 经用户授权安装并激活；多网卡选址修复（PR #8）与其余运行时行为待 preview.3/真机验证 |
+| M2 协议与技术验证 | 部分完成（协议 v1 已完成；preview.2 真实 DSH 加载/激活已验证） | 协议 v1 已合并（PR #1/#2）；自动化/测试内真实 TLS+WS/fake DSH 已验证；preview.2/preview.3 经用户授权安装并激活；多网卡选址修复（PR #8）已随 preview.3 发布并在真实 DSH 验证（配对 URI host 为默认路由物理网卡地址）；真机只读联调已验证配对、真实任务列表/会话历史/工具卡、模型与推理档渲染与团队不支持置灰；其余运行时行为与真机写入/完整联调待验证 |
 | M3 MVP 实现 | 已完成（代码合并；真机端到端未完成） | 插件 0.1.0 已合并（PR #3，`main` `5862e61`）；ESM 修复（PR #7）与多网卡选址修复（PR #8）已合并；110/110 测试、typecheck、build、pack 与 Plugin CI 通过 |
 | M4 安全硬化与发布准备 | 进行中 | 自动化安全验证已有；真机/真实 DSH/性能压测/发布与分发待完成 |
 
@@ -35,7 +35,8 @@
 - [x] 插件在 Node 24 下 typecheck、110 项测试、单文件 ESM build、pack（10 个文件）全部通过。
 - [x] 测试内真实 HTTPS/WSS 服务与自签 TLS 握手、配对/令牌/WS 状态机、DSH 适配层用 fake Host 服务验证。
 - [x] 用户授权在真实 DSH profile 中安装并启用 `v0.1.0-preview.2`（插件管理器 applied、enabled、active；数据目录生成证书与本地口令；真实 ESM import/apply 通过）——非隔离 profile，由用户明确授权。
-- [ ] 停用/卸载/升级清理、`ctx.effect` 真实清理，以及 `v0.1.0-preview.3` 重装后的多网卡选址与真机联调（进行中/未验证）。
+- [x] `v0.1.0-preview.3` 经用户授权安装到真实 DSH，多网卡 `advertiseHost` 修复已验证（`/v1/local/pairing` 的 host 为默认路由物理网卡地址）。
+- [ ] 停用/卸载/升级清理、`ctx.effect` 真实清理与真机完整端到端联调（进行中/未验证）。
 - [ ] 真实 `sessionController.prompt`、`agent/assistant-stream`、`modelController.catalog`、`observeState`/`pendingInput` 行为联调（未开始）。
 
 **退出条件**：真实 DSH 进程内加载/清理、DSH 事件与模型目录的实测结论有可复现记录；当前尚未满足。
@@ -48,7 +49,8 @@
 - [x] 可重复命令与测试：`npm ci`、typecheck、`npm test`（110 项 / 8 文件）、build、pack；协议 `npm run validate`。
 - [x] 更新结构、架构、决策、安全、测试、贡献与 CHANGELOG 文档。
 - [x] CI：`Plugin CI` 在 PR #3（run 53103215538）与 `main` 合并后（run 53103531392）均为 success。
-- [ ] 与手机端完成一次真机端到端联调（未开始）。
+- [x] 真机只读联调：配对成功、真实任务列表（10+ 条）、真实会话历史与工具卡片、真实模型名/推理档（Off/Low/High/Max）渲染、团队不支持置灰已验证（真机使用 preview.2 临时指定可达 host，只读）。
+- [ ] 修复版 APK + preview.3 的最终真机复测，以及真机上的真实发送、取消、流式、重连、撤销与长时运行（进行中/未验证）。
 
 **退出条件**：满足 [`PRODUCT.md`](PRODUCT.md) 的成功标准并与手机端完成真机联调；代码与自动化部分已完成，真机联调未完成。
 

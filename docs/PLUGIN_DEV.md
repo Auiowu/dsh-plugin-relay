@@ -1,7 +1,7 @@
 # 插件开发说明（DSH Host 插件模块）
 
 > 状态：**首版已实现并合并**（`0.1.0`，PR #3，`main` `5862e61`，2027-01-01）。本文件面向维护者，描述合并时的代码；安装/使用说明以 [`../README.md`](../README.md) 与 `locale/*.json` 的 `meta.description` 为准。
-> 已核对的 DSH：DSH Desktop **0.4.1-alpha.1** 的安装源码与 `dsh-doc` 文档。用户授权后 `v0.1.0-preview.2` 已安装到其 DSH profile 并激活（插件管理器 applied、enabled、active；真实 ESM import/apply 与数据目录生成通过）；真机端到端联调、`ctx.effect` 真实清理等运行时细节与 `v0.1.0-preview.3` 重装后的多网卡选址仍待验证。本地实测 Node v26.14.0、CI 使用 Node 24。
+> 已核对的 DSH：DSH Desktop **0.4.1-alpha.1** 的安装源码与 `dsh-doc` 文档。用户授权后 `v0.1.0-preview.2` 已安装到其 DSH profile 并激活（插件管理器 applied、enabled、active；真实 ESM import/apply 与数据目录生成通过）；`v0.1.0-preview.3`（含多网卡 `advertiseHost` 修复）也已经用户授权安装到真实 DSH，并验证 `/v1/local/pairing` 返回的配对 URI host 为默认路由物理网卡地址；真机完整端到端联调、`ctx.effect` 真实清理与停用/卸载等运行时细节仍待验证。本地实测 Node v26.14.0、CI 使用 Node 24。
 
 ## 1. 构建与测试
 
@@ -102,7 +102,7 @@ npm pack --dry-run    # 校验发布内容（prepack 会先 build）
 
 ## 7. 未验证项 / 风险
 
-- 真实 DSH 中 preview.2 已授权安装并激活（import/apply 通过，静态外部依赖 `@deepseek-ai/schemastery` 由 Host 解析成功）；以下仍未验证：`ctx.effect` 清理、`ctx.on('agent/assistant-stream')` 实际负载、`ctx.get(...)` 可选服务、停用/卸载/升级清理、Plugin Manager locale/详情/图标渲染。
+- 真实 DSH 中 preview.2/preview.3 已授权安装并激活（preview.2 确认 import/apply 通过、静态外部依赖 `@deepseek-ai/schemastery` 由 Host 解析成功；preview.3 确认多网卡 `advertiseHost` 修复，配对 URI host 为默认路由物理网卡地址）；真机只读联调已验证配对成功、真实任务列表（10+ 条）、真实会话历史与工具卡片、真实模型名/推理档（Off/Low/High/Max）渲染与团队不支持置灰（真机使用 preview.2 临时指定可达 host）。以下仍未验证：真机真实发送/取消/流式/长时运行与修复版 APK + preview.3 最终真机复测；真实 Cordis 下 `ctx.effect` 停用/卸载清理、`ctx.on('agent/assistant-stream')` 实际负载、`ctx.get(...)` 可选服务、停用/卸载/升级清理、Plugin Manager locale/详情/图标渲染。
 - `sessionQuery.readSession` 对中断 turn 可能在冷读时合成 closer；若之后真实 resume 追加不同事件，以 DSH 最终日志为准（当前按 DSH seq 游标只消费一次）。长会话每次首次打开/补洞会整读日志并追加 relay 日志，超大历史性能未压测。
 - `assistant/message` 的 `a_<turn>_<step>` 假设同一会话内 `(turn, step)` 唯一（DSH loop 语义）；若未来 DSH 允许同一 step 多条助手消息需改为持久映射。
 - 真实模型目录/推理档位、`selectModel` 在冷会话上的 `resolveAgent` 行为、`observeState` 的发送频率与 `pendingInput` 更新时机仅按源码推断，未做真实 DSH 联调验证。
