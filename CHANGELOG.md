@@ -4,9 +4,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- 2027-01-01：新增插件草稿 Release 工作流（`.github/workflows/release.yml`，`Release Plugin`）：push `v*` tag 时构建并创建草稿 GitHub Release（`--draft --generate-notes`，附件 `dist/*.tgz`，同 tag 已存在 Release 时拒绝覆盖）；手动 `workflow_dispatch` 或普通 push 只构建/上传 `dsh-plugin-relay-bundle` artifact，不创建 Release；无签名与 npm 发布配置，分发 D6 待定。已在 `main` 手动冒烟（run `53105863884`：build 成功、release job skipped、未创建 Release）；真实 `v*` tag 触发草稿 Release 路径未实测。
+
 ### Changed
 
 - 2027-01-01：文档从“文档与规划阶段”同步为“正式制作 / 首版已实现”：AGENTS、README、DECISIONS、ARCHITECTURE、PROJECT_STRUCTURE、PRODUCT、ROADMAP、TESTING、SECURITY、AI_ONBOARDING、CONTRIBUTING 与 PLUGIN_DEV 状态更新，逐项区分已验证与未验证。
+- 2027-01-01：文档补充 Release Plugin 草稿发布流程、手动/标签行为与未实测的 tag 路径（README、TESTING、CONTRIBUTING、ARCHITECTURE、AGENTS、PROJECT_STRUCTURE）。
 
 ## [0.1.0] - 2027-01-01
 

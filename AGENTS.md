@@ -45,6 +45,7 @@
 - 完成后推送模块分支并向 `main` 提 PR；PR 描述写清改动摘要、验证命令与结果、未验证项及 `Timeline: tree=<id>; tasks=<ids>`，不写本机路径。
 - 每个 PR 必须由独立于作者的评审子代理审查改动范围、规则符合性与测试/CI 证据，并经 `Plugin CI`（检查名 `Typecheck, test, build, pack (Node 24)`）通过后才能合并；作者不得自行合并自己的 PR。评审不通过时按「返工先定位归属」回派原负责子代理修改。
 - `main` 受保护：不直接推 `main`，不 force push 共享分支，不绕过失败的 hook 或必需检查。CI 产出的 `.tgz` 作为 Actions 工件（`dsh-plugin-relay-bundle`）保留，不提交进仓库。
+- 发布工作流 `.github/workflows/release.yml`（`Release Plugin`）只在 push `v*` tag 时创建**草稿** GitHub Release；`workflow_dispatch` 或普通 push 只构建 artifact、不创建 Release。该工作流只创建草稿、不自动化发布；任何发布流程/工作流改动需独立评审与 CI 通过，且真实 `v*` tag 触发路径未实测前不得写成已验证。
 
 ## 隐私与路径规则
 

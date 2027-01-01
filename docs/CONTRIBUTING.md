@@ -71,6 +71,12 @@ npm run validate
 - 按 [`TESTING.md`](TESTING.md) 执行并记录：执行了什么、环境版本、实际结果、未验证项；不把未运行写成通过。
 - 自动化测试、测试内真实 HTTPS/WSS 与 fake DSH 不等于真实 DSH 运行时或真机联调；对应结论必须等隔离 profile/真机验证后更新。
 
+## 发布与打包
+
+- 本地打包用 `npm pack --pack-destination dist`；CI 产物以 Actions 工件 `dsh-plugin-relay-bundle` 形式提供，不提交 `.tgz`。
+- 发布工作流 [`.github/workflows/release.yml`](../.github/workflows/release.yml)（`Release Plugin`）：push `v*` tag 时构建并创建**草稿** GitHub Release（`--draft --generate-notes`，附件 `dist/*.tgz`，同 tag 已存在 Release 时拒绝覆盖）；手动 `workflow_dispatch` 或普通 push 只构建/上传 artifact，不创建 Release。
+- 该工作流只创建草稿，不自动发布；无签名配置、无 npm 发布配置。发布流程/工作流变更需独立评审与 CI；真实 `v*` tag 路径尚未实测。分发方式（D6 / P-109）待定。
+
 ## 许可证
 
 尚未选定（工作区 D6 / P-109 待定）。当前 `package.json` 为 `private: true`、`license: UNLICENSED`；许可证确定前，贡献内容默认随仓库由所有者保留全部权利；不发布到 npm 或插件市场。

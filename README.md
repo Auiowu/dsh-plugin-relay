@@ -6,7 +6,7 @@
 
 - **阶段**：正式制作阶段。协议 v1 已合并（PR #1 初版、PR #2 澄清修订）；插件首版 `0.1.0` 已实现并合并到 `main`（PR #3，合并提交 `5862e61`）。
 - **已验证（自动化与 CI）**：`typecheck` 通过；`npm test` 105/105 通过（8 个测试文件，使用 fake DSH / fake backend，并在测试内起真实 HTTPS/WSS 服务）；`npm run build` 成功生成单文件 ESM `dist/index.js`；`npm pack --dry-run` 为 10 个文件；协议契约 28/28 valid、5/5 invalid 校验通过；PR #3 的 `Plugin CI`（run 53103215538）与合并后 `main` 的 `Plugin CI`（run 53103531392）均为绿。
-- **未验证**：尚未在真实 DSH 运行时（隔离 profile）加载/启用；未安装到用户现有 DSH profile；未发布、未上架；未与手机端做真机端到端联调；真实模型目录、冷会话、长历史、真实慢消费者与多设备并发性能未实测。
+- **未验证**：尚未在真实 DSH 运行时（隔离 profile）加载/启用；未安装到用户现有 DSH profile；未发布、未上架；未与手机端做真机端到端联调；真实模型目录、冷会话、长历史、真实慢消费者与多设备并发性能未实测；草稿 Release 工作流仅冒烟了手动构建路径，真实 `v*` tag 触发草稿 Release 未实测。
 - **待定**：许可证与分发方式（工作区决策 D6）。
 
 ## 能力与边界
@@ -48,6 +48,14 @@ npm run validate
 ```
 
 **安装到 DSH**：通过 DSH 插件管理器正式安装 `npm pack` 生成的 `.tgz`。本轮没有安装到任何用户 profile，未在真实 DSH 中加载或验证；不要手改 profile 的 `package.json` / `cordis.patch.yml`。安装前请确认已获得用户明确授权。
+
+## 发布与草稿 Release
+
+- 工作流：[`.github/workflows/release.yml`](.github/workflows/release.yml)，名称 `Release Plugin`；触发于 push 标签 `v*`（如 `v0.1.0`）与手动 `workflow_dispatch`。顶层权限 `contents: read`，仅 `release` job 申请 `contents: write`。
+- `build` job（`Build, test and pack`）：`npm ci` → `npm run typecheck` → `npm test` → `npm run build` → `npm pack --pack-destination dist`，并上传 `dist/*.tgz` 为 Actions 工件 `dsh-plugin-relay-bundle`（保留 14 天）。
+- `release` job（`Draft GitHub Release (tags only)`）：**仅**在 push `v*` tag 时运行；下载上述工件后，用 `gh release create <tag> dist/*.tgz --draft --generate-notes --title "dsh-plugin-relay <tag>"` 创建**草稿** GitHub Release；若同 tag 已存在 Release（草稿或已发布）则拒绝覆盖并失败。
+- **手动 `workflow_dispatch` 或普通 push 只构建并上传 artifact，不创建 Release。** 工作流只创建草稿，不自动发布；无签名配置、无 npm 发布配置，是否/如何分发按 D6（待定）。
+- **冒烟与未验证**：2027-01-01 在 `main` 手动 `workflow_dispatch` 的 `Release Plugin` run `53105863884` 为 success（`build` 成功、`release` job 为 `skipped`，未创建任何 Release）；同日普通 `main` push 的 `Plugin CI` run `53105800991` 为 success。真实 `v*` tag 触发草稿 Release 的路径**尚未实测**，不得写成已验证。
 
 ## 配置项
 
@@ -93,6 +101,7 @@ $headers = @{ "X-DSH-Relay-Protocol" = "1"; "X-DSH-Relay-Local-Token" = $secret 
 
 - 本地：`npm run typecheck`、`npm test`（105 项 / 8 文件）、`npm run build`、`npm pack --dry-run`；协议：`cd protocol && npm run validate`。
 - CI：[`.github/workflows/ci.yml`](.github/workflows/ci.yml)，工作流 `Plugin CI`，作业/检查名 `Typecheck, test, build, pack (Node 24)`；触发于 `pull_request`、推送 `main` 与 `workflow_dispatch`；步骤为 `npm ci` → typecheck → test → build → `npm pack --dry-run` → `npm pack --pack-destination dist` → 上传 `dist/*.tgz` 为 `dsh-plugin-relay-bundle` 工件。
+- 发布：[`.github/workflows/release.yml`](.github/workflows/release.yml)，工作流 `Release Plugin`；仅 push `v*` tag 时创建草稿 GitHub Release，手动 `workflow_dispatch` 或普通 push 只构建/上传 artifact，见上「发布与草稿 Release」。
 - 证据与覆盖范围、未覆盖项见 [`docs/TESTING.md`](docs/TESTING.md)。
 
 ## 协议权威与手机端
