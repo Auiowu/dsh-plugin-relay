@@ -1,67 +1,74 @@
 # AI 上手 — dsh-plugin-relay
 
 > 写给刚加入本仓库的 AI / 协作者。先读本文件恢复上下文，再按需进入细节文档。  
-> 更新日期：2026-12-31
+> 更新日期：2027-01-01
 
 ## 30 秒了解
 
-- **这个仓库是什么**：让手机 APP 连接远程电脑上 DeepSeek Harness（DSH）的 DSH 插件。
-- **现在在哪**：刚建好仓库和文档，处于 Phase 0 → Phase 1；没有一行插件实现代码，也没有可安装包。
-- **谁定方案**：用户。连接方式、MVP 范围、认证配对、手机平台、中继归属都还没有确认；AI 负责整理选项和记录决定，不替用户拍板。
-- **下一步**：用户给出方案方向 → 记录决策 → Phase 2 用最小实验验证 DSH 插件能力与连接假设 → 再写 MVP。
+- **这个仓库是什么**：让 Android 手机 APP 通过局域网直连远程电脑上 DeepSeek Harness（DSH）的 Host 插件。
+- **现在在哪**：正式制作阶段。协议 v1 已合并（PR #1、#2）；插件首版 `0.1.0` 已实现并合并（PR #3，`main` `5862e61`）。
+- **已验证**：typecheck、105/105 自动化测试（8 个文件，fake DSH / fake backend + 测试内真实 HTTPS/WSS）、build（单文件 ESM）、`npm pack --dry-run`（10 个文件）、协议 28/28 valid + 5/5 invalid；`Plugin CI` 在 PR 与 `main` 均为绿。
+- **未验证**：未在真实 DSH 运行时（隔离 profile）加载/启用；未安装到用户现有 DSH profile；未发布；未真机端到端联调；真实模型目录/冷会话/长历史/慢消费者/多设备并发未实测。
+- **谁定方案**：用户。技术实现按已接受决定 P-004–P-009 推进；许可证与分发（D6 / P-109）、后续配对 UI（P-108）、真实兼容范围（P-110）仍待定。
+- **下一步**：在隔离 profile 的真实 DSH 中加载验证 → 真机端到端联调 → 性能与慢消费者压测 → 发布/安装体验与许可证分发。
 
 ## 阅读顺序
 
 1. 本文件。
-2. [`../AGENTS.md`](../AGENTS.md)：硬规则（当前阶段不写实现、DSH 插件规范、安全红线、Git 约定）。
-3. [`DECISIONS.md`](DECISIONS.md)：哪些已经确认、哪些仍待定。
-4. [`PROJECT_STRUCTURE.md`](PROJECT_STRUCTURE.md)：文件在哪、改什么要同步什么。
-5. 按任务继续读：[`PRODUCT.md`](PRODUCT.md)、[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`ROADMAP.md`](ROADMAP.md)、[`SECURITY.md`](SECURITY.md)、[`TESTING.md`](TESTING.md)、[`CONTRIBUTING.md`](CONTRIBUTING.md)。
+2. [`../AGENTS.md`](../AGENTS.md)：硬规则（正式制作阶段约束、开发命令、PR/评审/CI 门禁、隐私路径、DSH 插件规范、安全红线）。
+3. [`DECISIONS.md`](DECISIONS.md)：已接受决定 P-001–P-009 与仍待定项 P-108–P-110。
+4. [`PROJECT_STRUCTURE.md`](PROJECT_STRUCTURE.md)：实际文件在哪、改什么要同步什么。
+5. 按任务继续读：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`PLUGIN_DEV.md`](PLUGIN_DEV.md)、[`SECURITY.md`](SECURITY.md)、[`TESTING.md`](TESTING.md)、[`PRODUCT.md`](PRODUCT.md)、[`ROADMAP.md`](ROADMAP.md)、[`CONTRIBUTING.md`](CONTRIBUTING.md)。
 6. 需要工作区全局信息时，看上一级工作区的 `README.md`、`PLAN.md`、`docs/ARCHITECTURE.md`、`docs/GLOSSARY.md`（不随本仓库分发）。
 
 ## 当前可以安全做的事
 
-- 阅读仓库、工作区文档与其他仓库（只读）。
-- 把待决问题整理成有取舍的选项，标明对两端的影响，交给用户选择。
-- 修正文档错误、补充链接、维护结构说明。
-- 在用户明确要求下，把调研结论写到工作区 `Other/reference/`。
+- 阅读仓库、协议与文档（只读）；运行 `npm ci`、typecheck、test、build、pack 与协议校验。
+- 在独立分支与 worktree 中修改 `src/`、`test/`、`docs/`、`README.md`、`AGENTS.md`、`CHANGELOG.md` 等职责范围内的文件，并补测试与文档。
+- 整理未验证项、性能与真机联调计划；修正文档错误、补充链接与结构说明。
 
 ## 现在不能做的事
 
-- 不写插件实现代码、不建插件包清单、不安装/启用任何插件、不改用户 DSH profile 或配置。
-- 不选技术栈或连接方式；不把候选方案写进文档当成结论。
-- 不向手机端仓库复制代码或建立未确认的协议契约。
-- 不声称任何能力“能用”“安全”或“已验证”。
+- 未经用户明确授权，安装/启用/停用插件到用户现有 DSH profile，或修改用户 profile/配置。
+- 绕过 PR、独立评审或 `Plugin CI` 直接推送 `main`；force push 共享分支；绕过失败的 hook 或必需检查。
+- 在文档/提交/PR 中写本机绝对路径、用户名、主机名、真实 secret、令牌、配对码或私有会话原文。
+- 把未验证项（真实 DSH 加载、真机、性能等）写成“已验证/已实现”；或声称尚未发布的版本已发布。
+- 修改 `protocol/` 契约却不更新 schema/fixtures/校验脚本，或静默偏离协议。
 
-## 开始实现前必须确认的问题
+## 已确认与仍待定
 
-| 问题 | 去哪里看 | 当前状态 |
+| 问题 | 结论 / 去向 | 状态 |
 | --- | --- | --- |
-| 手机与电脑之间走直连、中继还是混合？ | 工作区根 `PLAN.md` D1；[`ARCHITECTURE.md`](ARCHITECTURE.md) | 待定 |
-| MVP 开放哪些会话能力？ | [`PRODUCT.md`](PRODUCT.md)；工作区根 `PLAN.md` D2 | 待定 |
-| 首次配对和设备认证怎么做？ | 工作区根 `PLAN.md` D4；[`SECURITY.md`](SECURITY.md) | 待定 |
-| 若需要中继，中继放哪、谁部署？ | 工作区根 `PLAN.md` D5 | 待定（依赖 D1） |
-| 支持哪些 DSH 版本与安装形态？ | [`DECISIONS.md`](DECISIONS.md) 待决项 | 待定 |
-| 协议契约的权威位置在哪？ | 工作区根 `PLAN.md`；[`DECISIONS.md`](DECISIONS.md) | 待定 |
-| 许可证是什么？ | [`README.md`](../README.md)、工作区根 `PLAN.md` D6 | 待定 |
+| 连接模型 | 局域网直连，HTTPS + WSS 同端口默认 48765，无中继（P-004） | 已接受（工程决定） |
+| 首版能力范围 | 配对/设备、会话列表/快照/事件、消息幂等、取消、会话设置、WS 流式；团队与并行上限降级为 409；审批不代批（P-007） | 已接受（工程决定） |
+| 配对与认证 | 自签 TLS + 指纹 pin；一次性配对码；设备令牌只存哈希；仅回环本地辅助接口 + 本机口令（P-005） | 已接受（工程决定） |
+| 协议权威 | `protocol/` 唯一权威，v1 + schema + fixtures + 校验脚本（P-006） | 已接受（工程决定） |
+| 版本与发布 | 0.1.0、private、UNLICENSED；未发布/未安装/未真机验证（P-009） | 已接受（工程决定） |
+| 配对入口的桌面 UI 形态 | 当前仅回环辅助接口；专用 UI/二维码未做 | 待定（P-108） |
+| 许可证与分发方式 | 工作区 D6 | 待定（P-109） |
+| 真实 DSH 兼容范围 | 已声明 `engines.dsh: ^0.4.1-alpha.1`，真实加载未验证 | 待定（P-110） |
 
 ## DSH 相关工作的特别提醒
 
-- 开始写任何 DSH 插件代码前，先加载 `dsh-doc` 技能，按当前安装版本读文档并查实时 Inspect；DSH API 会演进，不要依赖记忆或旧示例。
-- 2026-12-31 对本机 DSH 的只读调研（版本 `0.4.1-alpha.1`、可用 Host 服务概览）放在工作区 `Other/reference/dsh-plugin-research.md`，仅作参考，实现时必须重新核对。
+- 改任何 DSH 插件代码前，先加载 `dsh-doc` 技能，按当前安装版本读文档并查实时 Inspect；当前实现按 DSH Desktop `0.4.1-alpha.1` 源码核对，不依赖记忆或旧示例。
+- 2026-12-31 对本机 DSH 的只读调研放在工作区参考资料中，仅作参考；实现与联调时必须重新核对。
 - 插件跑在用户的 DSH 进程里；任何安装、配置变更、网络监听都会影响真实环境，必须先得到用户明确授权。
+- 首版开发命令（仓库根目录，Node ≥ 24）：`npm ci`、`npm run typecheck`、`npm test`、`npm run build`、`npm pack --dry-run`、`npm run clean`；协议：`cd protocol && npm ci && npm run validate`。
 
-## 当用户确认一个方案时
+## 工作流程
 
-1. 在 [`DECISIONS.md`](DECISIONS.md) 写清决定、备选和影响（跨仓库决定还要写工作区根 `DECISIONS.md`）。
-2. 更新工作区根 `PLAN.md` 的待决策表与阶段；更新本仓库 [`ARCHITECTURE.md`](ARCHITECTURE.md)、[`PRODUCT.md`](PRODUCT.md)、[`ROADMAP.md`](ROADMAP.md)、[`SECURITY.md`](SECURITY.md) 中受影响的部分。
-3. 如果涉及两端的接口，先在约定的权威位置写清契约，再写实现。
-4. 从 Phase 2 技术验证开始，验证记录要有可复现步骤与真实结果，不把预期写成结果。
+1. 从最新 `main` 建独立分支与 worktree（worktree 在仓库外的临时工作区，不提交）；只改职责范围内文件。
+2. 先读相关决策与文档；协议或行为变化先补测试/先改契约（如适用）。
+3. 本地运行 typecheck、test；改动构建/打包时运行 build 与 pack；协议改动运行 `npm run validate`。
+4. 只 `git add` 本模块文件；提交首行 `<type>: <目标>`，空行后分条说明改动与原因，使用 noreply 身份，不写本机路径。
+5. 推送模块分支并向 `main` 提 PR，写明改动、验证命令与真实结果、未验证项与 Timeline。
+6. 等待独立评审子代理与 `Plugin CI` 通过；作者不自行合并；评审不通过按归属回派原负责子代理修改。
 
 ## 交付时的自检
 
-- [ ] 是否只改了本仓库文件，工作区 `Other/` 的临时材料没有混入？
-- [ ] 有没有把待定项误写成已确认？
+- [ ] 是否只改了本仓库职责范围内的文件，未改用户 profile/配置，未混入临时材料或构建产物？
+- [ ] 是否把未验证项误写成已验证？是否区分了自动化测试与真实 DSH/真机？
 - [ ] 文档中新增的命令、路径、测试结果是否实际执行/核对过？
+- [ ] 文档、提交、PR 中是否没有本机绝对路径、用户名、主机名、真实凭据？
 - [ ] 用户可见变化是否记入 [`../CHANGELOG.md`](../CHANGELOG.md)？
-- [ ] 是否只 `git add` 了本轮文件并写好提交说明？
+- [ ] 是否只 `git add` 了本轮文件并写好提交说明？是否经过独立评审与 CI（不自行合并）？
