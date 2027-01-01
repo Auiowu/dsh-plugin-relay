@@ -83,7 +83,7 @@
 - **背景**：两端独立实现需要单一可校验契约，避免各自维护导致偏差。
 - **决定**：插件仓库 `protocol/` 是协议 v1 唯一权威：`v1.md`、`schema/v1/common.schema.json`、`rest.schema.json`、`ws.schema.json`、`fixtures/v1/`（28 valid + 5 invalid，含 `manifest.json`）与 `scripts/validate-fixtures.mjs`。协议版本号仍为 `1`，PR #2 的澄清未改字段名与结构。任何字段、枚举、接口、错误码、WS 帧或语义变化先在 `protocol/` 改契约并跑 `npm run validate`，再同步 `src/`、`test/` 与文档；App 仓库按版本 vendor 快照做契约测试，不另立权威。
 - **理由**：机器可读契约与可执行 fixtures 能在两端独立校验请求、响应与事件，降低“文档与实现漂移”。
-- **影响**：PR #1（`bb3ddc4`）定义初版，PR #2（`c773a9f`）澄清；插件 HTTP/WS 测试直接读取 `protocol/schema/v1/*.schema.json` 与 fixtures 做校验；协议校验输出 28/28 valid、5/5 invalid 通过。
+- **影响**：PR #1（`90e180d`；历史重写前为 `bb3ddc4`）定义初版，PR #2（`c773a9f`）澄清；插件 HTTP/WS 测试直接读取 `protocol/schema/v1/*.schema.json` 与 fixtures 做校验；协议校验输出 28/28 valid、5/5 invalid 通过。
 - **相关文档**：[`protocol/README.md`](../protocol/README.md)、[`TESTING.md`](TESTING.md)。
 
 ## P-007 首版能力范围与诚实降级

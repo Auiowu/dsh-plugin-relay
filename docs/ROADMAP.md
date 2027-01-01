@@ -30,7 +30,7 @@
 
 ## M2 协议与技术验证 — 部分完成
 
-- [x] 协议 v1 初版（PR #1，`bb3ddc4`）与评审澄清（PR #2，`c773a9f`）合并。
+- [x] 协议 v1 初版（PR #1，`90e180d`；历史重写前为 `bb3ddc4`）与评审澄清（PR #2，`c773a9f`）合并。
 - [x] 协议 fixtures 校验：28/28 valid 通过、5/5 invalid 被拒绝、manifest 全覆盖。
 - [x] 插件在 Node 24 下 typecheck、105 项测试、单文件 ESM build、pack（10 个文件）全部通过。
 - [x] 测试内真实 HTTPS/WSS 服务与自签 TLS 握手、配对/令牌/WS 状态机、DSH 适配层用 fake Host 服务验证。

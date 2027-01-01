@@ -31,7 +31,7 @@
 | 取消进行中的任务 | `POST /v1/sessions/{id}/cancel` 返回 `cancelRequested`，结果以事件流为准 | 已实现（自动化测试已验证） |
 | 会话级模型与推理设置 | `GET/PATCH /v1/sessions/{id}/settings`；经 `resolveAgent` + `agent.model.select`，不改全局默认模型 | 已实现（自动化测试已验证；真实模型目录/冷会话未验证） |
 | 选项与工作区 | `GET /v1/options`、`GET /v1/workspaces` | 已实现（自动化测试已验证） |
-| 本机辅助接口 | 仅回环比对/设备管理，需要本机口令 `X-DSH-Relay-Local-Token` | 已实现（自动化测试已验证） |
+| 本机辅助接口 | 仅回环的配对/设备管理，需要本机口令 `X-DSH-Relay-Local-Token` | 已实现（自动化测试已验证） |
 | 智能体团队 / 并行上限 | 无 DSH 写 API：声明不支持；请求 true/非 null → `409 not_supported` | 首版不支持（诚实降级） |
 | 审批 / 用户提问应答 | 不代批；`awaiting_action` 时发送返回 `409 conflict`，请在桌面端处理 | 首版不支持（安全边界） |
 | 新建或重命名会话 | 协议 v1 与实现均不包含 | 首版不做 |
