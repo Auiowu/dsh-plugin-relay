@@ -1,7 +1,7 @@
 # 插件开发说明（DSH Host 插件模块）
 
-> 状态：实现进行中（2027-01-01）。本文件面向维护者，随代码同一 PR 交付；安装/使用说明以 PR 描述与 `locale/*.json` 的 `meta.description` 为准。
-> 已核对的 DSH：本机 Desktop **0.4.1-alpha.1**（Electron 内嵌 Node 24.22.3）的安装源码与 `dsh-doc` 文档；**未在真实 DSH profile 中加载运行验证**（不得改动用户现有 profile），运行时结论以隔离 profile 联调为准。
+> 状态：**首版已实现并合并**（`0.1.0`，PR #3，`main` `5862e61`，2027-01-01）。本文件面向维护者，描述合并时的代码；安装/使用说明以 [`../README.md`](../README.md) 与 `locale/*.json` 的 `meta.description` 为准。
+> 已核对的 DSH：DSH Desktop **0.4.1-alpha.1** 的安装源码与 `dsh-doc` 文档；**未在真实 DSH profile 中加载运行验证**（不得改动用户现有 profile），运行时结论以隔离 profile 联调为准。本地实测 Node v26.14.0、CI 使用 Node 24。
 
 ## 1. 构建与测试
 

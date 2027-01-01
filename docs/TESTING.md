@@ -1,66 +1,87 @@
 # 测试与验证 — 插件端
 
-> 更新日期：2026-12-31  
-> 当前状态：**尚未开始**。仓库里没有实现代码、没有测试、没有可执行的构建或测试命令。
+> 更新日期：2027-01-01  
+> 当前状态：首版实现已合并（PR #3，`main` `5862e61`）。以下命令与结果在 2027-01-01 实际执行；自动化测试、测试内真实 HTTPS/WSS 与 fake DSH 已通过，但真实 DSH 运行时、隔离 profile、真机与性能压测**尚未验证**。
 
-## 1. 当前可执行的验证
+## 1. 实际可执行的命令与 2027-01-01 结果
 
-当前只有文档，没有测试命令。文档改动可以做的检查：
+### 插件（仓库根目录，Node.js ≥ 24）
 
-- 核对相对链接目标文件存在、Markdown 结构正常。
-- 核对文中的版本、测试结果、命令都有真实依据；待定项没有被写成已定。
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm pack --dry-run
+```
 
-实现开始后，所有构建、安装、测试命令必须先真实可运行，再写进本文件、README 与 CONTRIBUTING。
+本次实测结果：
 
-## 2. 测试层级（实现后）
+- `npm ci`：成功安装开发依赖（`typescript`、`esbuild`、`ajv`、`selfsigned`、`ws`、`@types/node`、`@types/ws`）。
+- `npm run typecheck`（`tsc --noEmit`）：通过，无类型错误。
+- `npm test`：8 个测试文件、**105 项通过 / 0 失败 / 0 跳过**（`tests 105`、`pass 105`、`fail 0`）；本地执行使用 Node v26.14.0（满足 `engines.node >=24`），CI 使用 Node 24。
+- `npm run build`：成功，输出 `dist/index.js`（单文件 ESM，v0.1.0，约 1.1 MB；`ws`/`selfsigned` 已打包，`@deepseek-ai/*` 与 Node 内置模块 external）。
+- `npm pack --dry-run`（触发 `prepack` 再 build）：通过，10 个文件：`README.md`、`cordis.patch.yml`、`dist/index.js`、`docs/DETAIL.md`、`docs/DETAIL.zh.md`、`docs/preview.svg`、`icon.svg`、`locale/en.json`、`locale/zh.json`、`package.json`；生成 `dsh-plugin-relay-0.1.0.tgz`。
 
-| 层级 | 验证什么 | 备注 |
-| --- | --- | --- |
-| 单元测试 | 认证判断、权限与参数校验、协议编解码、序号/去重逻辑、脱敏 | 不依赖真实 DSH 实例的部分尽量覆盖 |
-| 契约测试 | 插件与手机端共享协议的请求、响应、事件、错误与版本协商 | 需要协议权威位置确定后设计 |
-| 集成测试 | 在测试 DSH 环境中加载插件，验证配对、会话读取、发送、取消、事件与清理 | 不污染用户真实 profile |
-| 端到端测试 | 真实手机或模拟器经选定连接模型与插件交互 | 断网、重连、撤销设备等场景必须包含 |
-| 安全负向测试 | 未认证、错误凭据、已注销设备、越权能力、超限载荷、重放 | 对应 [`SECURITY.md`](SECURITY.md) 的 S-01 到 S-14 |
+### 协议契约（`protocol/` 目录，Node ≥ 20）
 
-## 3. Phase 2 技术尖刺验证清单（尚未开始）
+```sh
+cd protocol
+npm ci
+npm run validate
+```
 
-- [ ] 在测试环境加载并卸载最小插件，确认 DSH 版本、安装方式、日志与清理结果。
-- [ ] 通过公开或稳定的扩展点读取一个会话并发送一条测试消息（或 D2 确认的最小能力）。
-- [ ] 模拟手机连接：认证成功、认证拒绝、断线、重连、插件停用后的连接行为。
-- [ ] 验证错误版本或不支持的能力被明确拒绝。
-- [ ] 产出一份可复现记录：环境、步骤、命令、实际输出、结论与限制。
+本次实测输出：`契约校验通过：28/28 个 valid fixtures 通过 schema 与语义检查；5/5 个 invalid fixtures 被正确拒绝；manifest 覆盖全部 fixture 文件。`
 
-## 4. MVP 验收清单（D1–D4 确认后细化）
+## 2. CI 门禁
 
-- [ ] 首次配对：只有电脑端用户确认后手机才能连接；未确认时失败且不泄露信息。
-- [ ] 配对材料过期、重复使用、错误猜测均被拒绝。
-- [ ] 已配对手机可完成 D2 确认的核心流程：列出会话、读取内容、发送与取消（以最终范围为准）。
-- [ ] 手机请求超出 D2 白名单时被拒绝，DSH 中无副作用。
-- [ ] 断线后重连，能恢复正确状态或明确提示需要刷新；不重复提交用户消息。
-- [ ] 注销设备后，旧凭据立即失效；重新认证前无法访问。
-- [ ] 需要 DSH 审批的操作仍按 DSH 规则暂停并等待确认，不被插件代批。
-- [ ] 超长、畸形、越界参数和并发洪泛不导致 DSH 崩溃或明显卡死。
-- [ ] 停用或卸载插件后无残留监听、连接、定时器或订阅。
-- [ ] 日志、错误和调试输出中无令牌、配对码和消息正文。
+- 工作流：[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)，名称 `Plugin CI`；作业/检查名 **`Typecheck, test, build, pack (Node 24)`**。
+- 触发：`pull_request`、推送到 `main`、`workflow_dispatch`。
+- 步骤（`ubuntu-latest`，Node 24）：`npm ci` → `npm run typecheck` → `npm test` → `npm run build` → `npm pack --dry-run` → `npm pack --pack-destination dist` → 上传 `dist/*.tgz` 为 Actions 工件 `dsh-plugin-relay-bundle`（`if-no-files-found: error`）。
+- 已核对的运行：PR #3 的 `Plugin CI` run `53103215538`（head `3dc6df8`）为 success；合并后 `main`（`5862e61`）的 `Plugin CI` run `53103531392` 为 success。
+- `main` 受保护：合并需 PR + 独立评审 + CI 绿，作者不得自行合并；CI 工件不入库。
 
-## 5. 环境矩阵（待填写）
+## 3. 测试覆盖范围（8 个文件 / 105 项）
 
-| 维度 | 待确认范围 |
+| 测试文件 | 覆盖内容 |
 | --- | --- |
-| DSH 版本与安装形态 | 待 DSH 兼容决定；至少覆盖声明支持的最低版本和本机当前版本 |
-| 操作系统 | 待定（插件运行的目标系统） |
-| 连接模型 | 按 D1 确认结果设计（局域网、中继或两者） |
-| 手机端 | 按 D3 确认结果与 App 仓库共同测试 |
+| `test/pairing.test.ts` | 配对码 256-bit base64url、TTL、一次性消费、错误 5 次作废、4 次失败后正确码仍可用、新码使旧码失效、禁用配对、URI 往返（含 IPv6/name 省略）、滑动窗口限流、设备存储只存令牌哈希与撤销 fail-closed、回环辅助接口守卫 |
+| `test/tls.test.ts` | 局域网 IPv4 排序、`advertiseHost` 选择、证书 SAN、首启生成与持久化指纹稳定、损坏/过期轮换、真实 TLS 握手（127.0.0.1） |
+| `test/http.test.ts` | 协议版本头、未认证/错误认证、认证先于路由、405 `Allow`、配对流程与本地设备管理、配对 schema/IP 限流/失败作废/TTL/统一失败体、`localControl:false`、会话筛选分页与游标、快照/事件 seq 不变量、消息字段校验/幂等/冲突、取消、设置 GET/PATCH 与能力降级、模型/团队选项降级、设备限流 429 + `Retry-After`、日志与 `pairing.json`/`devices.json` 不泄露明文、内部错误不回显堆栈、本地口令（缺失/错误/仅回环/关闭）、口令持久化与常量时间校验及格式修复、撤销持久化失败 fail-closed |
+| `test/ws.test.ts` | upgrade 拒绝（缺凭据/错误版本/未知路径）、hello 必需且版本不符 `4426`/非法 `1008`、5 秒无首帧 `4408`、订阅回放/跨会话实时事件与 delta、resync（`seq_ahead`/`backlog_exceeded`/`gap_unavailable`/会话删除）、订阅不存在会话 `4404`、非法帧 error 与重复违规 `1008`、>2 MiB 帧 `1009`、撤销后 upgrade 401 与在线连接 `4403`、空闲 45 秒 `4408`、控制帧洪泛 `4429` |
+| `test/connection.test.ts` | 单连接状态机的确定性驱动：hello、订阅/退订、回放边界、delta、心跳/空闲、背压与关闭码 |
+| `test/adapter-events.test.ts` | 事件映射与 seq 连续、未知/不映射 DSH 事件推进游标且不重复全量扫描、助手 delta 与 `a_<turn>_<step>` 对齐、原生 `user/message` 先到时不重复、prompt 拒绝清除 in-flight、并发同 `clientMessageId` 共享结果、`dispose` 幂等释放 |
+| `test/settings.test.ts` | PATCH 解析：同模型保留推理、换模型取新默认、同模型+推理校验、`reasoning:null` 取默认、未知模型 `invalid_request`、不支持模型/团队 `not_supported`、团队/并行上限范围、当前设置修复 |
+| `test/dsh-backend.test.ts` | 使用 fake Host 服务的 DSH 适配层：会话列表/工作区/选项、快照/事件、消息与取消、设置读写（不调用全局 `selectModel`）、团队降级、错误映射 |
 
-开发机实测只能作为开发证据，不能自动等同于目标环境全部通过。
+辅助文件：`test/contract.ts`（读取 `protocol/schema/v1` 与 fixtures 做契约校验）、`test/helpers.ts`（fake backend/DSH、TLS 与测试工具）。
 
-## 6. 证据要求
+## 4. 已验证与未验证
 
-- 记录：日期、DSH 版本、操作系统、执行的命令或步骤、实际结果、与预期的差异。
-- 测试失败就写失败与复现方式；修复后重跑并保留新结果。
+**已验证（自动化测试 + 实测命令 + CI）**：上述 105 项测试；协议契约 28/28 valid 与 5/5 invalid；typecheck；build；pack 10 个文件；Plugin CI PR 与 `main` 均绿。测试内使用真实 `node:https`/`ws` 与自签证书完成握手和协议交互，并使用 fake DSH 验证适配层；**这些不等于真实 DSH 进程内运行**。
+
+**未覆盖 / 未验证（不得写成已验证）**：
+
+- 在隔离 profile 的真实 DSH 中安装/启用/停用插件：`ctx.effect` 清理、`ctx.get` 可选服务注入、`ctx.on("agent/assistant-stream")` 真实负载、`@deepseek-ai/schemastery` external 解析、Plugin Manager 对 `locale/*.json`、详情（`DETAIL*.md`）、图标与预览图的渲染。
+- 真实 `sessionController.prompt` 行为、`resolveAgent` 在冷会话上的行为、真实模型目录/推理档位、`observeState`/`pendingInput` 时序。
+- 长会话历史与冷读性能、真实慢消费者/弱网背压压测、多设备并发、断网/换 IP/休眠恢复。
+- 真机端到端（Android App 配对、流式、重连、撤销）；App 端指纹 pin 与契约测试结果。
+- Windows 文件权限（ACL 继承与 0600 chmod 的差异）、真实卸载/升级后的凭据迁移与数据目录清理。
+- 发布/安装体验：`.tgz` 经 DSH 插件管理器安装到真实环境、升级与回滚。
+
+## 5. 环境矩阵（当前已知）
+
+| 维度 | 当前状态 |
+| --- | --- |
+| DSH 版本与安装形态 | 按 DSH Desktop `0.4.1-alpha.1` 源码核对并声明 `engines.dsh: ^0.4.1-alpha.1`；真实加载未验证（P-110） |
+| Node.js | 声明 `>=24`；CI 使用 Node 24（ubuntu-latest）；本地一次实测 Node v26.14.0 / npm 11.21.3 |
+| 操作系统 | CI 为 Ubuntu；本地为 Windows；插件目标系统与 Windows ACL 行为待真实环境验证 |
+| 连接模型 | 局域网直连：HTTPS + WSS 同一 TLS 端口，默认 `48765`，无中继 |
+| 手机端 | Android（另一仓库，待真机联调）；iOS 未规划 |
+
+## 6. 证据要求与失败处理
+
+- 记录：日期、DSH/Node 版本、操作系统、执行的命令或步骤、实际结果、与预期的差异；不粘贴真实令牌、配对码、secret 或私有会话原文。
+- 测试失败就写失败与复现方式；修复后重跑并保留新结果；不绕过失败的 hook 或必需检查。
 - 截图可作辅助，但接口与安全结论必须有可复现测试或清晰的手工步骤。
-- 不在证据中粘贴真实令牌、配对码或私有会话原文。
-
-## 7. 未验证状态
-
-截至 2026-12-31：技术尖刺、自动化测试、端到端联调、安全验证全部 **未开始**。任何文档不得写成已通过。
+- 只有完成真实环境验证并记录证据后，才把对应条目从「未验证」改为「已验证」，并同步 [`SECURITY.md`](SECURITY.md)、[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`ROADMAP.md`](ROADMAP.md) 与 `CHANGELOG.md`。
