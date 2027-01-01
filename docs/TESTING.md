@@ -12,15 +12,17 @@ npm ci
 npm run typecheck
 npm test
 npm run build
+npm run verify:bundle
 npm pack --dry-run
 ```
 
 本次实测结果：
 
-- `npm ci`：成功安装开发依赖（`typescript`、`esbuild`、`ajv`、`selfsigned`、`ws`、`@types/node`、`@types/ws`）。
+- `npm ci`：成功安装开发依赖（`typescript`、`esbuild`、`ajv`、`selfsigned`、`ws`、`@types/node`、`@types/ws`、`@deepseek-ai/schemastery`，后者仅用于类型检查与构建导入冒烟，不打包）。
 - `npm run typecheck`（`tsc --noEmit`）：通过，无类型错误。
 - `npm test`：8 个测试文件、**105 项通过 / 0 失败 / 0 跳过**（`tests 105`、`pass 105`、`fail 0`）；本地执行使用 Node v26.14.0（满足 `engines.node >=24`），CI 使用 Node 24。
-- `npm run build`：成功，输出 `dist/index.js`（单文件 ESM，v0.1.0，约 1.1 MB；`ws`/`selfsigned` 已打包，`@deepseek-ai/*` 与 Node 内置模块 external）。
+- `npm run build`：成功，输出 `dist/index.js`（单文件 ESM，v0.1.0，约 1.1 MB；`ws`/`selfsigned` 已打包，`@deepseek-ai/*` 与 Node 内置模块 external；banner 注入 `node:module` 的 `createRequire` 兼容打包内 CJS 依赖的动态 `require`）。
+- `npm run verify:bundle`：通过——从真实 ESM 文件导入 `dist/index.js`，断言 `apply`/`name`/`inject`/`Config` 与默认配置；用假 Cordis ctx 执行 `apply`（只记录 `ctx.on`/`ctx.effect`，不连真实 DSH），真实生成 TLS 证书并在 `127.0.0.1` 临时端口启动 HTTPS，验证 `/v1/info` 与带本地口令的 `/v1/local/pairing`，再执行清理并确认无 error 日志。
 - `npm pack --dry-run`（触发 `prepack` 再 build）：通过，10 个文件：`README.md`、`cordis.patch.yml`、`dist/index.js`、`docs/DETAIL.md`、`docs/DETAIL.zh.md`、`docs/preview.svg`、`icon.svg`、`locale/en.json`、`locale/zh.json`、`package.json`；生成 `dsh-plugin-relay-0.1.0.tgz`。
 
 ### 协议契约（`protocol/` 目录，Node ≥ 20）
@@ -37,8 +39,8 @@ npm run validate
 
 | 工作流 | 文件 | 触发 | 行为 | 已核对的运行 / 验证状态 |
 | --- | --- | --- | --- | --- |
-| `Plugin CI` | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | `pull_request`、push `main`、`workflow_dispatch` | 作业 `Typecheck, test, build, pack (Node 24)`：`npm ci` → typecheck → test → build → `npm pack --dry-run` → `npm pack --pack-destination dist` → 上传 `dist/*.tgz` 为 `dsh-plugin-relay-bundle`（`if-no-files-found: error`） | PR #3 run `53103215538`（head `3dc6df8`）success；`main` `5862e61` run `53103531392` success；`main` `1659c65` run `53105800991` success |
-| `Release Plugin` | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | push 标签 `v*`、`workflow_dispatch` | `build` job `Build, test and pack`：`npm ci` → typecheck → test → build → `npm pack --pack-destination dist` → 上传 `dsh-plugin-relay-bundle`（`dist/*.tgz`，保留 14 天）；`release` job `Draft GitHub Release (tags only)` 仅在 push `v*` tag 时运行，用 `gh release create --draft --generate-notes --title "dsh-plugin-relay <tag>"` 创建草稿 Release 并附 `dist/*.tgz`，同 tag 已有 Release（草稿或已发布）时拒绝覆盖 | 2027-01-01 `main`（`1659c65`）手动 `workflow_dispatch` run `53105863884` success：`build` 成功、`release` job **skipped**、未创建任何 Release；**真实 `v*` tag → 草稿 Release 路径未实测** |
+| `Plugin CI` | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | `pull_request`、push `main`、`workflow_dispatch` | 作业 `Typecheck, test, build, pack (Node 24)`：`npm ci` → typecheck → test → build → `npm run verify:bundle` → `npm pack --dry-run` → `npm pack --pack-destination dist` → 解包 tarball、比对 `dist/index.js` 一致并再次导入冒烟 → 上传 `dist/*.tgz` 为 `dsh-plugin-relay-bundle`（`if-no-files-found: error`） | PR #3 run `53103215538`（head `3dc6df8`）success；`main` `5862e61` run `53103531392` success；`main` `1659c65` run `53105800991` success |
+| `Release Plugin` | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | push 标签 `v*`、`workflow_dispatch` | `build` job `Build, test and pack`：`npm ci` → typecheck → test → build → `npm run verify:bundle` → `npm pack --pack-destination dist` → 解包 tarball、比对 `dist/index.js` 一致并再次导入冒烟 → 上传 `dsh-plugin-relay-bundle`（`dist/*.tgz`，保留 14 天）；`release` job `Draft GitHub Release (tags only)` 仅在 push `v*` tag 时运行，用 `gh release create --draft --generate-notes --title "dsh-plugin-relay <tag>"` 创建草稿 Release 并附 `dist/*.tgz`，同 tag 已有 Release（草稿或已发布）时拒绝覆盖 | 2027-01-01 `main`（`1659c65`）手动 `workflow_dispatch` run `53105863884` success：`build` 成功、`release` job **skipped**、未创建任何 Release；**真实 `v*` tag → 草稿 Release 路径未实测** |
 
 - `Release Plugin` 顶层权限 `contents: read`，仅 `release` job 申请 `contents: write`；手动 `workflow_dispatch` 或普通 push 只构建/上传 artifact，不创建 Release。
 - 工作流只创建草稿，不自动发布；无签名配置、无 npm 发布配置；许可证与分发方式（D6 / P-109）仍待定。

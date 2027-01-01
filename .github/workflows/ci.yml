@@ -30,10 +30,26 @@ jobs:
         run: npm test
       - name: Build bundle
         run: npm run build
+      - name: Verify built bundle (real ESM import + apply smoke)
+        run: npm run verify:bundle
       - name: Verify package contents
         run: npm pack --dry-run
       - name: Pack installable bundle
         run: npm pack --pack-destination dist
+      - name: Verify packed tarball contains latest dist and imports
+        run: |
+          set -euo pipefail
+          rm -rf dist/.pack-verify
+          mkdir -p dist/.pack-verify
+          tar -xzf dist/dsh-plugin-relay-0.1.0.tgz -C dist/.pack-verify
+          cmp dist/index.js dist/.pack-verify/package/dist/index.js
+          test -f dist/.pack-verify/package/cordis.patch.yml
+          test -f dist/.pack-verify/package/locale/en.json
+          test -f dist/.pack-verify/package/locale/zh.json
+          test -f dist/.pack-verify/package/docs/DETAIL.md
+          test -f dist/.pack-verify/package/docs/DETAIL.zh.md
+          test -f dist/.pack-verify/package/icon.svg
+          node scripts/verify-bundle.mjs dist/.pack-verify/package/dist/index.js
       - name: Upload bundle artifact
         uses: actions/upload-artifact@v7
         with:
