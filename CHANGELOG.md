@@ -15,6 +15,7 @@
 
 ### Changed
 
+- 2027-01-01：文档同步 preview 发布与真实 DSH 安装现状：`v0.1.0-preview.1`/`.2` 已作为 GitHub Pre-release 发布（preview.1 因 ESM 导入问题作废），用户授权后 preview.2 已安装到其 DSH profile 并激活（applied/enabled/active，真实 import/apply 通过）；更新 AGENTS、README、AI_ONBOARDING、ROADMAP、ARCHITECTURE、PROJECT_STRUCTURE、PLUGIN_DEV、TESTING、DECISIONS、SECURITY、CONTRIBUTING 中过期的测试数（110）与“未在真实 DSH 加载/未安装/未发布”表述，明确真机端到端、preview.3 重装验证、停用/卸载清理与正式发布仍未完成。
 - 2027-01-01：文档从“文档与规划阶段”同步为“正式制作 / 首版已实现”：AGENTS、README、DECISIONS、ARCHITECTURE、PROJECT_STRUCTURE、PRODUCT、ROADMAP、TESTING、SECURITY、AI_ONBOARDING、CONTRIBUTING 与 PLUGIN_DEV 状态更新，逐项区分已验证与未验证。
 - 2027-01-01：文档补充 Release Plugin 草稿发布流程、手动/标签行为与未实测的 tag 路径（README、TESTING、CONTRIBUTING、ARCHITECTURE、AGENTS、PROJECT_STRUCTURE）。
 

@@ -20,9 +20,9 @@
 
 ## 当前阶段与硬约束（正式制作阶段，2027-01-01 起）
 
-- **正式制作阶段。** 协议 v1（PR #1、#2）与插件首版 0.1.0（PR #3）已合并到 `main`；代码、测试与 CI 结果以仓库 PR、Actions 与源码为准，不编造测试结果、提交哈希或 PR 号。
+- **正式制作阶段。** 协议 v1（PR #1、#2）与插件首版 0.1.0（PR #3）已合并到 `main`；`v0.1.0-preview.1`/`v0.1.0-preview.2` 已作为 GitHub Pre-release 发布（preview.1 因 ESM 导入问题作废）；用户授权后 `v0.1.0-preview.2` 已安装到用户 DSH profile 并激活（applied、enabled、active，真实 ESM import/apply 与数据目录生成通过）；真机端到端联调进行中，`v0.1.0-preview.3`（含多网卡选址修复）待发布/重装验证，正式发布与上架未完成；代码、测试与 CI 结果以仓库 PR、Actions 与源码为准，不编造测试结果、提交哈希或 PR 号。
 - **未经用户授权，不得把插件安装或启用到用户现有 DSH profile，不得修改用户 profile 或配置。** 安装/启用只通过插件管理器等正式路径进行；不得提交密钥、令牌、`.env`、签名文件、`node_modules`、构建产物或本地绝对路径。
-- **未验证项必须如实标注。** 首版只在自动化测试、测试内真实 HTTPS/WSS 与 fake DSH 下验证；尚未在真实 DSH 运行时加载，未安装到用户 DSH，未发布，未真机联调。状态词只用：`已确认`、`待定`、`提案`、`进行中`、`已完成`、`已验证`、`草案`、`计划`；决策用 `已接受` / `待定` / `已废弃` / `被替代`；安全用 `计划` / `进行中` / `已验证`。完整定义见工作区根 `docs/GLOSSARY.md`（不随本仓库分发）。
+- **未验证项必须如实标注。** 自动化测试、测试内真实 HTTPS/WSS 与 fake DSH 已通过；真实 DSH 中仅验证了 preview.2 的授权安装/激活与 import/apply，真机端到端、`ctx.effect` 真实清理、可选服务、`agent/assistant-stream` 真实负载、真实模型目录/冷会话/性能与多设备并发、停用/卸载清理及 preview.3 重装后的多网卡选址仍待验证/进行中；未正式发布或上架。状态词只用：`已确认`、`待定`、`提案`、`进行中`、`已完成`、`已验证`、`草案`、`计划`；决策用 `已接受` / `待定` / `已废弃` / `被替代`；安全用 `计划` / `进行中` / `已验证`。完整定义见工作区根 `docs/GLOSSARY.md`（不随本仓库分发）。
 - **本仓库是独立 GitHub 仓库，文档应自包含。** 不用会失效的相对链接指向工作区根目录或其他子目录；引用工作区文档时写文档名，引用手机端时用 GitHub 链接。
 
 ## 开发命令（Node.js 24）
@@ -31,7 +31,7 @@
 
 - `npm ci` — 按 `package-lock.json` 安装开发依赖。
 - `npm run typecheck` — `tsc --noEmit`。
-- `npm test` — Node 内置测试运行器，直接运行 `test/*.test.ts`（Node 24 原生 TypeScript 类型擦除）；当前 8 个测试文件、105 项测试，全部通过。测试使用 fake backend 与 fake DSH，不需要真实 DSH、外网或用户 profile。
+- `npm test` — Node 内置测试运行器，直接运行 `test/*.test.ts`（Node 24 原生 TypeScript 类型擦除）；当前 8 个测试文件、110 项测试，全部通过。测试使用 fake backend 与 fake DSH，不需要真实 DSH、外网或用户 profile。
 - `npm run build` — esbuild 生成单文件 ESM `dist/index.js`；`ws` 与 `selfsigned` 打包进产物，`@deepseek-ai/*` 与 Node 内置模块保持 external。
 - `npm pack --dry-run` — 触发 `prepack` 构建并校验发布内容；当前 10 个文件，生成 `dsh-plugin-relay-0.1.0.tgz`。
 - `npm run clean` — 清理 `dist/`。
@@ -55,7 +55,7 @@
 
 ## DSH 插件相关规则（实现与维护时适用）
 
-- 改任何 DSH 插件代码前，先加载 `dsh-doc` 技能，按当时本机安装的 DSH 版本查阅对应文档与源码，并用实时 `cordis_inspect` 核对服务、事件、配置与客户端 Slot；不凭记忆写 Cordis / DSH API，不硬编码本地化名称或猜测枚举。当前实现按 DSH Desktop 0.4.1-alpha.1 源码核对，声明 `engines.dsh: ^0.4.1-alpha.1`、`engines.node: >=24`，但尚未在真实 DSH 运行时加载验证。
+- 改任何 DSH 插件代码前，先加载 `dsh-doc` 技能，按当时本机安装的 DSH 版本查阅对应文档与源码，并用实时 `cordis_inspect` 核对服务、事件、配置与客户端 Slot；不凭记忆写 Cordis / DSH API，不硬编码本地化名称或猜测枚举。当前实现按 DSH Desktop 0.4.1-alpha.1 源码核对，声明 `engines.dsh: ^0.4.1-alpha.1`、`engines.node: >=24`；真实 DSH 中 `v0.1.0-preview.2` 已授权安装并激活（import/apply 通过），其余运行时行为（`ctx.effect` 清理、`agent/assistant-stream` 负载等）仍待联调确认。
 - 安装、启用、禁用、移除插件只通过 `plugin_manager` 等正式路径并取得用户明确授权；不要手改用户 profile 的 `package.json` 或 `cordis.patch.yml`。
 - 插件包标识不要使用或模仿 `@deepseek`、`@deepseek-ai`、`@deepseek-harness` 等官方标识；`locale/*.json`、`docs/DETAIL*.md`、图标与 `docs/preview.svg` 在交付前一并维护。
 - 在 `apply` 内用 `ctx.effect` / `ctx.on` 等可清理的方式注册资源；卸载或停用插件时不留悬挂监听、定时器、端口、订阅或文件句柄。真实 DSH 下的清理行为仍待隔离 profile 联调确认。

@@ -6,7 +6,7 @@
 
 - **阶段**：正式制作阶段。协议 v1 已合并（PR #1 初版、PR #2 澄清修订）；插件首版 `0.1.0` 已实现并合并到 `main`（PR #3，合并提交 `5862e61`）。
 - **已验证（自动化与 CI）**：`typecheck` 通过；`npm test` 110/110 通过（8 个测试文件，使用 fake DSH / fake backend，并在测试内起真实 HTTPS/WSS 服务）；`npm run build` 成功生成单文件 ESM `dist/index.js`；`npm pack --dry-run` 为 10 个文件；协议契约 28/28 valid、5/5 invalid 校验通过；PR #3 的 `Plugin CI`（run 53103215538）与合并后 `main` 的 `Plugin CI`（run 53103531392）均为绿。
-- **未验证**：尚未在真实 DSH 运行时（隔离 profile）加载/启用；未安装到用户现有 DSH profile；未发布、未上架；未与手机端做真机端到端联调；真实模型目录、冷会话、长历史、真实慢消费者与多设备并发性能未实测；草稿 Release 工作流仅冒烟了手动构建路径，真实 `v*` tag 触发草稿 Release 未实测。
+- **真实 DSH（preview）**：`v0.1.0-preview.1`/`v0.1.0-preview.2` 已作为 GitHub Pre-release 发布（preview.1 因 ESM 动态 require 导入问题作废）；用户授权后 `v0.1.0-preview.2` 已安装到其 DSH profile 并激活（插件管理器返回 applied、无 warnings；`list_plugins` 为 enabled=true、fiberPhase=active；数据目录已生成证书与本地口令，真实 ESM import/apply 通过）。**未验证 / 进行中**：真机端到端配对与会话联调进行中；多网卡默认 `advertiseHost` 修复（PR #8）将随 `v0.1.0-preview.3` 发布并重装验证；`ctx.effect` 真实清理、可选服务注入、`agent/assistant-stream` 真实负载、插件管理器 locale/详情/图标渲染未验证；真实模型目录、冷会话、长历史、真实慢消费者与多设备并发性能未实测；真实 `v*` tag 触发草稿 Release 与正式发布/上架未完成。
 - **待定**：许可证与分发方式（工作区决策 D6）。
 
 ## 能力与边界
@@ -48,7 +48,7 @@ npm ci
 npm run validate
 ```
 
-**安装到 DSH**：通过 DSH 插件管理器正式安装 `npm pack` 生成的 `.tgz`。本轮没有安装到任何用户 profile，未在真实 DSH 中加载或验证；不要手改 profile 的 `package.json` / `cordis.patch.yml`。安装前请确认已获得用户明确授权。
+**安装到 DSH**：通过 DSH 插件管理器正式安装 `npm pack` 生成的 `.tgz` 或 GitHub Release 附件。2027-01-01 用户授权后，`v0.1.0-preview.2` 已安装到用户 DSH profile 并激活（preview.1 已作废）；真机联调与后续修复（PR #7/#8）需在 `v0.1.0-preview.3` 发布并重装后验证。不要手改 profile 的 `package.json` / `cordis.patch.yml`；任何安装/启用都需用户明确授权。
 
 ## 发布与草稿 Release
 
@@ -95,7 +95,7 @@ $headers = @{ "X-DSH-Relay-Protocol" = "1"; "X-DSH-Relay-Local-Token" = $secret 
 ## 安全摘要
 
 - **已验证（自动化测试）**：TLS 首启生成/持久化、损坏或过期时轮换并吊销全部设备；配对码熵/TTL/一次性/5 次失败作废、来源 IP 每分钟 5 次限流、所有码失败统一 `403 pairing_failed`；设备令牌只存 SHA-256、`unpair` 撤销后 REST `401` 且在线 WS 以 `4403` 关闭、持久化失败时撤销 fail-closed；本地控制口令保护 `/v1/local/*`（缺失/错误/非回环来源/非回环 Host 均拒绝）、`localControl:false` 关闭；REST 128 KiB、WS 单帧 2 MiB（超限 `1009`）、请求头 16 KiB、`text` ≤ 16384 码点、认证后每设备限流、并发连接上限；WS 首帧 5 秒超时 `4408`、空闲 45 秒 `4408`、版本不符 `4426`、非法 hello `1008`、重复违规/控制帧洪泛 `4429`、慢消费者有界队列；消息幂等（`(sessionId, clientMessageId)`，7 天保留；同键同文返回相同 `202`，不同文 `409`）；错误响应不回显输入或堆栈；测试断言日志与 `pairing.json`/`devices.json` 不含明文令牌、配对码或密钥。
-- **未验证**：上述均为自动化测试与测试内自签 TLS 连接，不等于真实 DSH 运行时或真机环境；证书指纹 pin 的客户端实现由 App 负责、未在真机联调；Windows ACL 继承下的文件权限、真实慢网络背压、多设备并发、停用/卸载清理、升级兼容与隔离 profile 加载均待验证。
+- **未验证**：上述均为自动化测试与测试内自签 TLS 连接，不等于真机环境；真实 DSH 中仅验证了 preview.2 的授权安装/激活与 import/apply；证书指纹 pin 的客户端实现由 App 负责、真机联调进行中；Windows ACL 继承下的文件权限、真实慢网络背压、多设备并发、停用/卸载清理、升级兼容均待验证。
 - **计划/边界**：不绕过审批；不把任意命令执行或文件浏览开放给手机；真实 DSH 隔离 profile 联调后，才把对应运行时能力标为已验证。逐项状态见 [`docs/SECURITY.md`](docs/SECURITY.md)。
 
 ## 测试与 CI
@@ -112,10 +112,10 @@ $headers = @{ "X-DSH-Relay-Protocol" = "1"; "X-DSH-Relay-Local-Token" = $secret 
 
 ## 未验证与限制
 
-- 未在真实 DSH 运行时（隔离 profile）加载/启用：`ctx.effect` 真实清理、可选服务注入、`agent/assistant-stream` 真实负载、插件管理器 locale/详情/图标渲染均未验证。
+- preview.2 已在真实 DSH 中授权安装并激活（import/apply 通过）；以下仍未验证：`ctx.effect` 真实清理、可选服务注入、`agent/assistant-stream` 真实负载、插件管理器 locale/详情/图标渲染。
 - 未使用真实模型目录、冷会话 `resume`、真实审批/提问状态做联调；模型选项与设置行为仅按源码与 fake DSH 推断。
 - 长历史/冷读性能、真实慢消费者压测、多设备并发、真机端到端、卸载残留清理、Windows 文件权限均未验证。
-- 未发布、未安装到用户现有 DSH；许可证与分发方式待定。详见 [`docs/PLUGIN_DEV.md`](docs/PLUGIN_DEV.md) §7。
+- preview.2 已由用户授权安装到其 DSH profile 并激活；真机端到端联调与 preview.3（含多网卡选址修复）重装验证进行中；未正式发布/上架；许可证与分发方式待定。详见 [`docs/PLUGIN_DEV.md`](docs/PLUGIN_DEV.md) §7。
 
 ## 文档导航
 

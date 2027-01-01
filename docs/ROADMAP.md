@@ -9,8 +9,8 @@
 | --- | --- | --- |
 | M0 文档基线 | 已完成（2026-12-31） | 文档体系与决策基线 |
 | M1 方案决策就绪 | 已完成（2027-01-01） | D1–D5 已确认；工程决定见 P-004–P-009；D6 待定 |
-| M2 协议与技术验证 | 部分完成（协议 v1 已完成；真实 DSH 加载未做） | 协议 v1 已合并（PR #1/#2）；自动化/测试内真实 TLS+WS/fake DSH 已验证；隔离 profile 未验证 |
-| M3 MVP 实现 | 已完成（代码合并；真机端到端未完成） | 插件 0.1.0 已合并（PR #3，`main` `5862e61`）；110/105 测试、typecheck、build、pack 与 Plugin CI 通过 |
+| M2 协议与技术验证 | 部分完成（协议 v1 已完成；preview.2 真实 DSH 加载/激活已验证） | 协议 v1 已合并（PR #1/#2）；自动化/测试内真实 TLS+WS/fake DSH 已验证；preview.2 经用户授权安装并激活；多网卡选址修复（PR #8）与其余运行时行为待 preview.3/真机验证 |
+| M3 MVP 实现 | 已完成（代码合并；真机端到端未完成） | 插件 0.1.0 已合并（PR #3，`main` `5862e61`）；ESM 修复（PR #7）与多网卡选址修复（PR #8）已合并；110/110 测试、typecheck、build、pack 与 Plugin CI 通过 |
 | M4 安全硬化与发布准备 | 进行中 | 自动化安全验证已有；真机/真实 DSH/性能压测/发布与分发待完成 |
 
 ## M0 文档基线 — 已完成（2026-12-31）
@@ -34,7 +34,8 @@
 - [x] 协议 fixtures 校验：28/28 valid 通过、5/5 invalid 被拒绝、manifest 全覆盖。
 - [x] 插件在 Node 24 下 typecheck、110 项测试、单文件 ESM build、pack（10 个文件）全部通过。
 - [x] 测试内真实 HTTPS/WSS 服务与自签 TLS 握手、配对/令牌/WS 状态机、DSH 适配层用 fake Host 服务验证。
-- [ ] 在隔离 profile 的真实 DSH 运行时中加载/启用/停用插件，记录实际日志与清理结果（未开始；不得写成已验证）。
+- [x] 用户授权在真实 DSH profile 中安装并启用 `v0.1.0-preview.2`（插件管理器 applied、enabled、active；数据目录生成证书与本地口令；真实 ESM import/apply 通过）——非隔离 profile，由用户明确授权。
+- [ ] 停用/卸载/升级清理、`ctx.effect` 真实清理，以及 `v0.1.0-preview.3` 重装后的多网卡选址与真机联调（进行中/未验证）。
 - [ ] 真实 `sessionController.prompt`、`agent/assistant-stream`、`modelController.catalog`、`observeState`/`pendingInput` 行为联调（未开始）。
 
 **退出条件**：真实 DSH 进程内加载/清理、DSH 事件与模型目录的实测结论有可复现记录；当前尚未满足。

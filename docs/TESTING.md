@@ -1,7 +1,7 @@
 # 测试与验证 — 插件端
 
 > 更新日期：2027-01-01  
-> 当前状态：首版实现已合并（PR #3，`main` `5862e61`）。以下命令与结果在 2027-01-01 实际执行；自动化测试、测试内真实 HTTPS/WSS 与 fake DSH 已通过，但真实 DSH 运行时、隔离 profile、真机与性能压测**尚未验证**。
+> 当前状态：首版实现已合并（PR #3，`main` `5862e61`；ESM 修复 PR #7、多网卡选址修复 PR #8 已合并）。以下命令与结果在 2027-01-01 实际执行；自动化测试、测试内真实 HTTPS/WSS 与 fake DSH 已通过；`v0.1.0-preview.2` 已经用户授权安装到其 DSH profile 并激活（插件管理器 applied、enabled、active；真实 ESM import/apply 与数据目录生成通过）；真机端到端、`ctx.effect` 真实清理、停用/卸载清理、`v0.1.0-preview.3` 重装后的多网卡选址与性能压测**尚未验证/进行中**。
 
 ## 1. 实际可执行的命令与 2027-01-01 结果
 
@@ -63,23 +63,23 @@ npm run validate
 
 ## 4. 已验证与未验证
 
-**已验证（自动化测试 + 实测命令 + CI）**：上述 110 项测试；协议契约 28/28 valid 与 5/5 invalid；typecheck；build；pack 10 个文件；Plugin CI PR 与 `main` 均绿。测试内使用真实 `node:https`/`ws` 与自签证书完成握手和协议交互，并使用 fake DSH 验证适配层；**这些不等于真实 DSH 进程内运行**。
+**已验证（自动化测试 + 实测命令 + CI）**：上述 110 项测试；协议契约 28/28 valid 与 5/5 invalid；typecheck；build；pack 10 个文件；Plugin CI PR 与 `main` 均绿。测试内使用真实 `node:https`/`ws` 与自签证书完成握手和协议交互，并使用 fake DSH 验证适配层；**这些不等于真实 DSH 进程内运行**。真实 DSH 侧当前仅确认了 preview.2 的授权安装/激活与 ESM import/apply（以及数据目录生成），其余运行时行为仍未验证。
 
 **未覆盖 / 未验证（不得写成已验证）**：
 
-- 在隔离 profile 的真实 DSH 中安装/启用/停用插件：`ctx.effect` 清理、`ctx.get` 可选服务注入、`ctx.on("agent/assistant-stream")` 真实负载、`@deepseek-ai/schemastery` external 解析、Plugin Manager 对 `locale/*.json`、详情（`DETAIL*.md`）、图标与预览图的渲染。
+- `v0.1.0-preview.3` 重装后的真实 DSH 多网卡 `advertiseHost` 选址与手机配对/连接；停用/卸载/升级与 `ctx.effect` 真实清理、`ctx.get` 可选服务注入、`ctx.on("agent/assistant-stream")` 真实负载、Plugin Manager 对 `locale/*.json`、详情（`DETAIL*.md`）、图标与预览图的渲染（preview.2 已确认授权安装/激活与 import/apply）。
 - 真实 `sessionController.prompt` 行为、`resolveAgent` 在冷会话上的行为、真实模型目录/推理档位、`observeState`/`pendingInput` 时序。
 - 长会话历史与冷读性能、真实慢消费者/弱网背压压测、多设备并发、断网/换 IP/休眠恢复。
 - 真机端到端（Android App 配对、流式、重连、撤销）；App 端指纹 pin 与契约测试结果。
 - Windows 文件权限（ACL 继承与 0600 chmod 的差异）、真实卸载/升级后的凭据迁移与数据目录清理。
-- 发布/安装体验：`.tgz` 经 DSH 插件管理器安装到真实环境、升级与回滚。
+- 发布/安装体验：`.tgz` 经 DSH 插件管理器安装到真实环境已由 preview.2 确认（授权安装、applied/enabled/active）；升级/回滚到 preview.3 及后续版本、正式发布/上架未验证。
 - 真实 `v*` tag 触发 `Release Plugin` 创建草稿 GitHub Release，以及同 tag 已有 Release 时拒绝覆盖的路径（仅手动 `workflow_dispatch` 冒烟验证了 build 成功与 release job skipped）。
 
 ## 5. 环境矩阵（当前已知）
 
 | 维度 | 当前状态 |
 | --- | --- |
-| DSH 版本与安装形态 | 按 DSH Desktop `0.4.1-alpha.1` 源码核对并声明 `engines.dsh: ^0.4.1-alpha.1`；真实加载未验证（P-110） |
+| DSH 版本与安装形态 | 按 DSH Desktop `0.4.1-alpha.1` 源码核对并声明 `engines.dsh: ^0.4.1-alpha.1`；preview.2 在 DSH Desktop 0.4.1-alpha.1 的授权安装/激活与 import/apply 已验证，preview.3 与其他版本待验证（P-110） |
 | Node.js | 声明 `>=24`；CI 使用 Node 24（ubuntu-latest）；本地一次实测 Node v26.14.0 / npm 11.21.3 |
 | 操作系统 | CI 为 Ubuntu；本地为 Windows；插件目标系统与 Windows ACL 行为待真实环境验证 |
 | 连接模型 | 局域网直连：HTTPS + WSS 同一 TLS 端口，默认 `48765`，无中继 |
