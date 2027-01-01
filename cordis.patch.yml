@@ -1,0 +1,7 @@
+# dsh-plugin-relay bundle patch: inserts the LAN relay Host plugin.
+- insert:
+    - id: dsh-relay
+      name: dsh-plugin-relay
+      config:
+        port: 48765
+        bindHost: '0.0.0.0'

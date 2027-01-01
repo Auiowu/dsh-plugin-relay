@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DSH Relay",
+    "description": "Shares this DeepSeek Harness with the DSH Relay Android app on the local network through one self-signed HTTPS/WSS port (default 48765). To pair, on this computer request a one-time pairing URI from the loopback-only helper: GET https://127.0.0.1:48765/v1/local/pairing with the header X-DSH-Relay-Protocol: 1 (every call rotates the single active code), then pass the returned dshrelay:// URI to the phone. Codes expire after 120 seconds by default. Paired devices can list workspaces and sessions, read snapshots and event history, send messages, cancel the active turn, receive streaming text, and read or change per-session model and reasoning settings. Not available in this version: agent team controls, team size limits, approvals or user-question answers (handle those on the desktop), attachments, session creation and arbitrary commands. The plugin does not change your global default model and does not approve prompts. The certificate, hashed device tokens and relay event cache stay in the DSH data directory under dsh-plugin-relay; disabling the plugin stops the listener and keeps pairings, deleting that directory removes them.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "name": "dsh-plugin-relay",
+  "version": "0.1.0",
+  "description": "Host plugin for the DSH Relay Android app: a self-signed HTTPS/WSS LAN endpoint with one-time pairing, per-device tokens, session read/send/cancel, streaming and session settings backed by DeepSeek Harness.",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "docs/preview.svg",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": "^0.4.1-alpha.1",
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-reporter=spec test/pairing.test.ts test/tls.test.ts test/http.test.ts test/ws.test.ts test/connection.test.ts test/adapter-events.test.ts test/settings.test.ts test/dsh-backend.test.ts",
+    "clean": "node scripts/clean.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/ws": "^8.18.2",
+    "ajv": "8.17.1",
+    "esbuild": "^0.28.2",
+    "selfsigned": "^5.5.0",
+    "typescript": "^5.9.3",
+    "ws": "^8.23.4"
+  }
+}
