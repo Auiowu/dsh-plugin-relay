@@ -16,7 +16,7 @@
 | [P-006](#p-006-协议权威schema-与-fixtures) | 2027-01-01 | 协议 v1 权威在 `protocol/`；schema + fixtures + 校验脚本；先改契约再改实现 | 已接受（工程决定，随用户授权开工） |
 | [P-007](#p-007-首版能力范围与诚实降级) | 2027-01-01 | 会话列表/快照/事件/消息/取消/设置/WS 流式；团队与并行上限不支持；审批不代批 | 已接受（工程决定，随用户授权开工） |
 | [P-008](#p-008-并行分支独立评审ci-门禁与路径隐私) | 2027-01-01 | 模块分支 + PR + 独立评审 + Plugin CI 门禁；不自行合并；文档/提交不写本机路径 | 已接受（工程决定，随用户授权开工） |
-| [P-009](#p-009-首版版本发布与未验证声明) | 2027-01-01 | 版本 0.1.0、private/UNLICENSED；未发布、未安装、未真机验证；许可证/分发待定 | 已接受（工程决定，随用户授权开工） |
+| [P-009](#p-009-首版版本发布与未验证声明) | 2027-01-01 | 版本 0.1.0、private/UNLICENSED；初始决定为未发布/未安装/未真机验证；后续进展：preview.1/.2/.3 已发布，preview.2/preview.3 经用户授权安装并激活（preview.3 验证多网卡 `advertiseHost` 修复），真机完整验证与正式发布仍未完成；许可证/分发待定 | 已接受（工程决定，随用户授权开工） |
 
 ## 待定（不构成决定）
 
@@ -26,7 +26,7 @@
 | --- | --- | --- |
 | P-108 | 后续配对入口的桌面 UI 形态（当前仅提供回环辅助接口与本机口令，无专用 DSH 设置页/插件 UI/二维码） | [`ARCHITECTURE.md`](ARCHITECTURE.md)、[`PLUGIN_DEV.md`](PLUGIN_DEV.md) |
 | P-109 | 许可证与分发方式（npm / 插件市场 / GitHub Release 等） | README、工作区根 `PLAN.md` D6 |
-| P-110 | 支持的 DSH 版本范围的实测确认（已声明 `engines.dsh: ^0.4.1-alpha.1`，但未在真实 DSH 运行时加载验证） | [`TESTING.md`](TESTING.md) |
+| P-110 | 支持的 DSH 版本范围的实测确认（已声明 `engines.dsh: ^0.4.1-alpha.1`；preview.2/preview.3 已在 DSH Desktop 0.4.1-alpha.1 授权安装/激活，preview.3 验证多网卡选址，其他版本与更多能力待验证） | [`TESTING.md`](TESTING.md) |
 
 ---
 
@@ -112,6 +112,7 @@
 - **决定**：`package.json` 版本为 `0.1.0`、`private: true`、`license: UNLICENSED`；首版只在自动化测试、测试内真实 HTTPS/WSS 与 fake DSH 下验证，文档明确标注：未在真实 DSH 运行时（隔离 profile）加载/启用、未安装到用户现有 DSH profile、未发布到 npm 或插件市场、未与手机端真机端到端联调、真实模型目录/冷会话/长历史/慢消费者压测/多设备并发/Windows 文件权限均未验证。许可证与分发方式（工作区 D6）保持待定，不在未授权时安装或发布。
 - **理由**：准确区分“代码与自动化测试已合并”和“真实环境已验证”；避免把未执行过的安装、发布或真机结论写成事实。
 - **影响**：README、CHANGELOG、[`TESTING.md`](TESTING.md)、[`SECURITY.md`](SECURITY.md)、[`PLUGIN_DEV.md`](PLUGIN_DEV.md) §7；后续隔离 profile 联调与真机验证完成后，再按证据更新状态。
+- **进展（2027-01-01）**：`v0.1.0-preview.1` 与 `v0.1.0-preview.2` 已作为 GitHub Pre-release 发布（preview.1 因 ESM 动态 require 导入问题作废）；经用户明确授权，`v0.1.0-preview.2` 已通过插件管理器安装到用户 DSH profile 并激活（applied、enabled、active；真实 ESM import/apply 与数据目录证书/本地口令生成通过）。`v0.1.0-preview.3`（含多网卡默认 `advertiseHost` 修复 PR #8）已于 2027-01-01 作为 GitHub Pre-release 发布（`Release Plugin` run `53111833591` success），并经用户授权通过 GitHub Release URL 安装到真实 DSH profile（plugin_manager applied、无 warnings；DSH 进程监听 `0.0.0.0:48765`）；已确认 `/v1/local/pairing` 返回的配对 URI host 为默认路由物理网卡地址（preview.2 曾误选虚拟网卡地址，修复生效）。真机只读联调已验证配对成功、真实任务列表 10+ 条、真实会话历史与工具卡片、真实模型名/推理档（Off/Low/High/Max）渲染与团队不支持置灰（使用 preview.2 临时指定可达 host）；修复版 APK + preview.3 最终真机复测、真机真实发送/取消/流式/长时运行、`ctx.effect` 真实清理、停用/卸载/升级清理、正式发布/上架与许可证分发仍按上文未验证/待定处理。
 
 ---
 

@@ -15,6 +15,7 @@
 
 ### Changed
 
+- 2027-01-01：文档同步 preview 发布与真实 DSH 安装现状：`v0.1.0-preview.1`/`.2`/`.3` 已作为 GitHub Pre-release 发布（preview.1 因 ESM 导入问题作废）；用户授权后 preview.2 已安装到其 DSH profile 并激活（applied/enabled/active，真实 import/apply 通过）；preview.3（含多网卡 `advertiseHost` 修复 PR #8）已于 08:16:39Z 作为 GitHub Pre-release 发布（`Release Plugin` run `53111833591` success；asset `dsh-plugin-relay-0.1.0.tgz`，178,246 bytes，SHA-256 `8B1A6CE29D9804A693CDF2E8C33405ADEA1CB1995765AABA2777230266A3C759`），并经用户授权通过 GitHub Release URL 安装到真实 DSH profile（plugin_manager applied、无 warnings；DSH 进程监听 `0.0.0.0:48765`），验证 `/v1/local/pairing` 返回的 host 为默认路由物理网卡地址（preview.2 曾误选虚拟网卡地址，修复生效）；真机只读联调已验证配对成功、真实任务列表（10+ 条）、真实会话历史与工具卡片、真实模型名/推理档（Off/Low/High/Max）渲染与团队不支持置灰（使用 preview.2 临时指定可达 host）；修复版 APK + preview.3 最终真机复测、真机真实发送/取消/流式/长时运行、真实 Cordis 下 `ctx.effect` 停用/卸载清理与 Agent 事件实时流仍未验证；更新 AGENTS、README、AI_ONBOARDING、ROADMAP、ARCHITECTURE、PROJECT_STRUCTURE、PLUGIN_DEV、TESTING、DECISIONS、SECURITY、CONTRIBUTING 中过期的测试数（110）与“未在真实 DSH 加载/未安装/未发布”表述，明确真机写入路径、`ctx.effect` 清理、停用/卸载清理与正式发布仍未完成。
 - 2027-01-01：文档从“文档与规划阶段”同步为“正式制作 / 首版已实现”：AGENTS、README、DECISIONS、ARCHITECTURE、PROJECT_STRUCTURE、PRODUCT、ROADMAP、TESTING、SECURITY、AI_ONBOARDING、CONTRIBUTING 与 PLUGIN_DEV 状态更新，逐项区分已验证与未验证。
 - 2027-01-01：文档补充 Release Plugin 草稿发布流程、手动/标签行为与未实测的 tag 路径（README、TESTING、CONTRIBUTING、ARCHITECTURE、AGENTS、PROJECT_STRUCTURE）。
 

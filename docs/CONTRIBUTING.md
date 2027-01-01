@@ -69,7 +69,7 @@ npm run validate
 ## 验证证据
 
 - 按 [`TESTING.md`](TESTING.md) 执行并记录：执行了什么、环境版本、实际结果、未验证项；不把未运行写成通过。
-- 自动化测试、测试内真实 HTTPS/WSS 与 fake DSH 不等于真实 DSH 运行时或真机联调；对应结论必须等隔离 profile/真机验证后更新。
+- 自动化测试、测试内真实 HTTPS/WSS 与 fake DSH 不等于真实 DSH 运行时或真机联调；真实 DSH 侧目前确认了 preview.2/preview.3 的授权安装/激活、import/apply 与 preview.3 的多网卡 `advertiseHost` 选址（配对 URI host 为默认路由物理网卡地址），其余运行时与真机结论必须等后续验证后更新。
 
 ## 发布与打包
 
