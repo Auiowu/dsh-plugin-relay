@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dsh-relay.invalid/schema/v1/ws.schema.json",
+  "title": "DSH Relay protocol v1 - WebSocket frames",
+  "$defs": {
+    "ClientInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        }
+      }
+    },
+    "HelloFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion"
+      ],
+      "properties": {
+        "type": {
+          "const": "hello"
+        },
+        "protocolVersion": {
+          "$ref": "common.schema.json#/$defs/ProtocolVersion"
+        },
+        "client": {
+          "$ref": "#/$defs/ClientInfo"
+        }
+      }
+    },
+    "SubscribeFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sessionId"
+      ],
+      "properties": {
+        "type": {
+          "const": "subscribe"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "afterSeq": {
+          "$ref": "common.schema.json#/$defs/Seq"
+        }
+      }
+    },
+    "UnsubscribeFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sessionId"
+      ],
+      "properties": {
+        "type": {
+          "const": "unsubscribe"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
+    "PingFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "ping"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "ClientFrame": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/HelloFrame"
+        },
+        {
+          "$ref": "#/$defs/SubscribeFrame"
+        },
+        {
+          "$ref": "#/$defs/UnsubscribeFrame"
+        },
+        {
+          "$ref": "#/$defs/PingFrame"
+        }
+      ]
+    },
+    "SubscribedFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sessionId",
+        "afterSeq",
+        "latestSeq"
+      ],
+      "properties": {
+        "type": {
+          "const": "subscribed"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "afterSeq": {
+          "$ref": "common.schema.json#/$defs/Seq"
+        },
+        "latestSeq": {
+          "$ref": "common.schema.json#/$defs/Seq"
+        }
+      }
+    },
+    "EventFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sessionId",
+        "event"
+      ],
+      "properties": {
+        "type": {
+          "const": "event"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "event": {
+          "$ref": "common.schema.json#/$defs/SessionEvent"
+        }
+      }
+    },
+    "DeltaFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sessionId",
+        "turnId",
+        "messageId",
+        "delta"
+      ],
+      "properties": {
+        "type": {
+          "const": "delta"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "turnId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "delta": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 131072
+        }
+      }
+    },
+    "ResyncRequiredFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sessionId",
+        "reason",
+        "afterSeq",
+        "latestSeq"
+      ],
+      "properties": {
+        "type": {
+          "const": "resync_required"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "backlog_exceeded",
+            "gap_unavailable",
+            "seq_ahead",
+            "slow_consumer"
+          ]
+        },
+        "afterSeq": {
+          "$ref": "common.schema.json#/$defs/Seq"
+        },
+        "latestSeq": {
+          "$ref": "common.schema.json#/$defs/Seq"
+        }
+      }
+    },
+    "PongFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "serverTime"
+      ],
+      "properties": {
+        "type": {
+          "const": "pong"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "serverTime": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      }
+    },
+    "ErrorFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "error"
+      ],
+      "properties": {
+        "type": {
+          "const": "error"
+        },
+        "error": {
+          "$ref": "common.schema.json#/$defs/ErrorDetail"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "requestType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "触发该错误的客户端帧 type，例如 subscribe"
+        }
+      }
+    },
+    "ServerFrame": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SubscribedFrame"
+        },
+        {
+          "$ref": "#/$defs/EventFrame"
+        },
+        {
+          "$ref": "#/$defs/DeltaFrame"
+        },
+        {
+          "$ref": "#/$defs/ResyncRequiredFrame"
+        },
+        {
+          "$ref": "#/$defs/PongFrame"
+        },
+        {
+          "$ref": "#/$defs/ErrorFrame"
+        }
+      ]
+    }
+  }
+}

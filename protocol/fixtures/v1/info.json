@@ -1,0 +1,12 @@
+{
+  "name": "示例工作站",
+  "protocolVersion": 1,
+  "serverVersion": "0.1.0-dev",
+  "pairingEnabled": true,
+  "capabilities": {
+    "models": true,
+    "reasoning": true,
+    "team": true,
+    "teamParallelLimit": false
+  }
+}

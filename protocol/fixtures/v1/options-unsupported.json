@@ -1,0 +1,17 @@
+{
+  "models": {
+    "supported": false,
+    "options": [],
+    "defaultModelId": null
+  },
+  "team": {
+    "supported": false,
+    "defaultEnabled": false,
+    "parallelLimit": {
+      "supported": false,
+      "min": null,
+      "max": null,
+      "default": null
+    }
+  }
+}

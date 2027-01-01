@@ -1,0 +1,15 @@
+{
+  "type": "event",
+  "sessionId": "ses_01",
+  "event": {
+    "seq": 13,
+    "type": "message",
+    "ts": 1798761670000,
+    "messageId": "msg_u2",
+    "role": "user",
+    "content": "顺便确认 Node.js 版本要求。",
+    "status": "complete",
+    "clientMessageId": "c-2d0e8f5a-77",
+    "turnId": "turn_2"
+  }
+}

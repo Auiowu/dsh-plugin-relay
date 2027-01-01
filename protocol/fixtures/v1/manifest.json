@@ -1,0 +1,155 @@
+{
+  "protocolVersion": 1,
+  "cases": [
+    {
+      "file": "info.json",
+      "schema": "rest.schema.json#/$defs/InfoResponse",
+      "valid": true
+    },
+    {
+      "file": "pair-request.json",
+      "schema": "rest.schema.json#/$defs/PairRequest",
+      "valid": true
+    },
+    {
+      "file": "pair-response.json",
+      "schema": "rest.schema.json#/$defs/PairResponse",
+      "valid": true
+    },
+    {
+      "file": "me.json",
+      "schema": "rest.schema.json#/$defs/MeResponse",
+      "valid": true
+    },
+    {
+      "file": "options.json",
+      "schema": "rest.schema.json#/$defs/OptionsResponse",
+      "valid": true
+    },
+    {
+      "file": "options-unsupported.json",
+      "schema": "rest.schema.json#/$defs/OptionsResponse",
+      "valid": true
+    },
+    {
+      "file": "workspaces.json",
+      "schema": "rest.schema.json#/$defs/WorkspacesResponse",
+      "valid": true
+    },
+    {
+      "file": "sessions-page.json",
+      "schema": "rest.schema.json#/$defs/SessionsPage",
+      "valid": true
+    },
+    {
+      "file": "snapshot.json",
+      "schema": "rest.schema.json#/$defs/SnapshotResponse",
+      "valid": true
+    },
+    {
+      "file": "events-page.json",
+      "schema": "rest.schema.json#/$defs/EventsPage",
+      "valid": true
+    },
+    {
+      "file": "events-page-before.json",
+      "schema": "rest.schema.json#/$defs/EventsPage",
+      "valid": true
+    },
+    {
+      "file": "message-request.json",
+      "schema": "rest.schema.json#/$defs/MessageRequest",
+      "valid": true
+    },
+    {
+      "file": "message-accepted.json",
+      "schema": "rest.schema.json#/$defs/MessageAccepted",
+      "valid": true
+    },
+    {
+      "file": "cancel-response.json",
+      "schema": "rest.schema.json#/$defs/CancelResponse",
+      "valid": true
+    },
+    {
+      "file": "settings-patch.json",
+      "schema": "rest.schema.json#/$defs/SettingsPatch",
+      "valid": true
+    },
+    {
+      "file": "settings-response.json",
+      "schema": "rest.schema.json#/$defs/SettingsResponse",
+      "valid": true
+    },
+    {
+      "file": "error.json",
+      "schema": "rest.schema.json#/$defs/ErrorResponse",
+      "valid": true
+    },
+    {
+      "file": "error-pairing-failed.json",
+      "schema": "rest.schema.json#/$defs/ErrorResponse",
+      "valid": true
+    },
+    {
+      "file": "ws-hello.json",
+      "schema": "ws.schema.json#/$defs/HelloFrame",
+      "valid": true
+    },
+    {
+      "file": "ws-subscribe.json",
+      "schema": "ws.schema.json#/$defs/SubscribeFrame",
+      "valid": true
+    },
+    {
+      "file": "ws-unsubscribe.json",
+      "schema": "ws.schema.json#/$defs/UnsubscribeFrame",
+      "valid": true
+    },
+    {
+      "file": "ws-ping.json",
+      "schema": "ws.schema.json#/$defs/PingFrame",
+      "valid": true
+    },
+    {
+      "file": "ws-subscribed.json",
+      "schema": "ws.schema.json#/$defs/SubscribedFrame",
+      "valid": true
+    },
+    {
+      "file": "ws-event.json",
+      "schema": "ws.schema.json#/$defs/EventFrame",
+      "valid": true
+    },
+    {
+      "file": "ws-delta.json",
+      "schema": "ws.schema.json#/$defs/DeltaFrame",
+      "valid": true
+    },
+    {
+      "file": "ws-resync-required.json",
+      "schema": "ws.schema.json#/$defs/ResyncRequiredFrame",
+      "valid": true
+    },
+    {
+      "file": "ws-pong.json",
+      "schema": "ws.schema.json#/$defs/PongFrame",
+      "valid": true
+    },
+    {
+      "file": "ws-error.json",
+      "schema": "ws.schema.json#/$defs/ErrorFrame",
+      "valid": true
+    },
+    {
+      "file": "invalid/settings-patch-empty.json",
+      "schema": "rest.schema.json#/$defs/SettingsPatch",
+      "valid": false
+    },
+    {
+      "file": "invalid/ws-hello-version-2.json",
+      "schema": "ws.schema.json#/$defs/HelloFrame",
+      "valid": false
+    }
+  ]
+}

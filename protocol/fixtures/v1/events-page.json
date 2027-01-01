@@ -1,0 +1,25 @@
+{
+  "sessionId": "ses_01",
+  "events": [
+    {
+      "seq": 11,
+      "type": "tool",
+      "ts": 1798761660003,
+      "toolId": "tool_1",
+      "name": "read_file",
+      "title": "读取 README.md",
+      "status": "completed",
+      "turnId": "turn_1",
+      "summary": "读取完成（42 行）"
+    },
+    {
+      "seq": 12,
+      "type": "session",
+      "ts": 1798761666000,
+      "status": "running",
+      "lastMessagePreview": "正在核对安装步骤…"
+    }
+  ],
+  "latestSeq": 12,
+  "hasMoreBefore": true
+}

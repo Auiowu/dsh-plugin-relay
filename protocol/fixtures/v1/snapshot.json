@@ -1,0 +1,69 @@
+{
+  "session": {
+    "id": "ses_01",
+    "title": "为 README 补充安装说明",
+    "workspaceId": "ws_personal",
+    "workspaceName": "个人项目",
+    "status": "running",
+    "createdAt": 1798758000000,
+    "updatedAt": 1798761666000,
+    "lastMessagePreview": "正在核对安装步骤…"
+  },
+  "settings": {
+    "modelId": "model-alpha",
+    "reasoning": "medium",
+    "teamEnabled": false,
+    "teamMaxParallel": null
+  },
+  "latestSeq": 12,
+  "oldestSeq": 8,
+  "hasMoreBefore": true,
+  "events": [
+    {
+      "seq": 8,
+      "type": "message",
+      "ts": 1798761660000,
+      "messageId": "msg_u1",
+      "role": "user",
+      "content": "请检查 README 的安装步骤，并补充缺失的命令。",
+      "status": "complete",
+      "clientMessageId": "c-7f3a9b2e-1",
+      "turnId": "turn_1"
+    },
+    {
+      "seq": 9,
+      "type": "turn",
+      "ts": 1798761660001,
+      "turnId": "turn_1",
+      "status": "started"
+    },
+    {
+      "seq": 10,
+      "type": "tool",
+      "ts": 1798761660002,
+      "toolId": "tool_1",
+      "name": "read_file",
+      "title": "读取 README.md",
+      "status": "started",
+      "turnId": "turn_1"
+    },
+    {
+      "seq": 11,
+      "type": "tool",
+      "ts": 1798761660003,
+      "toolId": "tool_1",
+      "name": "read_file",
+      "title": "读取 README.md",
+      "status": "completed",
+      "turnId": "turn_1",
+      "summary": "读取完成（42 行）"
+    },
+    {
+      "seq": 12,
+      "type": "session",
+      "ts": 1798761666000,
+      "status": "running",
+      "lastMessagePreview": "正在核对安装步骤…"
+    }
+  ]
+}

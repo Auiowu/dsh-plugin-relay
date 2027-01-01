@@ -1,0 +1,312 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dsh-relay.invalid/schema/v1/rest.schema.json",
+  "title": "DSH Relay protocol v1 - REST request/response models",
+  "$defs": {
+    "InfoResponse": {
+      "$ref": "common.schema.json#/$defs/ServerInfo"
+    },
+    "PairDevice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "platform"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "appVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        }
+      }
+    },
+    "PairRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "device"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._~-]+$"
+        },
+        "device": {
+          "$ref": "#/$defs/PairDevice"
+        }
+      }
+    },
+    "PairResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "token",
+        "device",
+        "server"
+      ],
+      "properties": {
+        "token": {
+          "type": "string",
+          "pattern": "^dsr1_[A-Za-z0-9_-]{43}$",
+          "description": "长期设备令牌，仅在此响应返回一次"
+        },
+        "device": {
+          "$ref": "common.schema.json#/$defs/DeviceInfo"
+        },
+        "server": {
+          "$ref": "common.schema.json#/$defs/ServerInfo"
+        }
+      }
+    },
+    "MeResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "device",
+        "server"
+      ],
+      "properties": {
+        "device": {
+          "$ref": "common.schema.json#/$defs/DeviceInfo"
+        },
+        "server": {
+          "$ref": "common.schema.json#/$defs/ServerInfo"
+        }
+      }
+    },
+    "OptionsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "models",
+        "team"
+      ],
+      "properties": {
+        "models": {
+          "$ref": "common.schema.json#/$defs/ModelsOptions"
+        },
+        "team": {
+          "$ref": "common.schema.json#/$defs/TeamOptions"
+        }
+      }
+    },
+    "WorkspacesResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Workspace"
+          },
+          "maxItems": 256
+        }
+      }
+    },
+    "SessionsPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/SessionSummary"
+          },
+          "maxItems": 100
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 512
+        }
+      }
+    },
+    "SnapshotResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "settings",
+        "latestSeq",
+        "oldestSeq",
+        "hasMoreBefore",
+        "events"
+      ],
+      "properties": {
+        "session": {
+          "$ref": "common.schema.json#/$defs/SessionSummary"
+        },
+        "settings": {
+          "$ref": "common.schema.json#/$defs/SessionSettings"
+        },
+        "latestSeq": {
+          "$ref": "common.schema.json#/$defs/Seq"
+        },
+        "oldestSeq": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "hasMoreBefore": {
+          "type": "boolean"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/SessionEvent"
+          },
+          "maxItems": 200
+        }
+      }
+    },
+    "EventsPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "events",
+        "latestSeq",
+        "hasMoreBefore"
+      ],
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/SessionEvent"
+          },
+          "maxItems": 200
+        },
+        "latestSeq": {
+          "$ref": "common.schema.json#/$defs/Seq"
+        },
+        "hasMoreBefore": {
+          "type": "boolean"
+        }
+      }
+    },
+    "MessageRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clientMessageId",
+        "text"
+      ],
+      "properties": {
+        "clientMessageId": {
+          "$ref": "common.schema.json#/$defs/ClientMessageId"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        }
+      }
+    },
+    "MessageAccepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accepted",
+        "sessionId",
+        "clientMessageId",
+        "messageId",
+        "seq"
+      ],
+      "properties": {
+        "accepted": {
+          "const": true
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "clientMessageId": {
+          "$ref": "common.schema.json#/$defs/ClientMessageId"
+        },
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "seq": {
+          "$ref": "common.schema.json#/$defs/Seq",
+          "minimum": 1
+        }
+      }
+    },
+    "CancelResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "cancelRequested"
+      ],
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "cancelRequested": {
+          "type": "boolean"
+        }
+      }
+    },
+    "SettingsPatch": {
+      "$ref": "common.schema.json#/$defs/SettingsPatch"
+    },
+    "SettingsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "settings"
+      ],
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "settings": {
+          "$ref": "common.schema.json#/$defs/SessionSettings"
+        }
+      }
+    },
+    "ErrorResponse": {
+      "$ref": "common.schema.json#/$defs/ErrorBody"
+    }
+  }
+}

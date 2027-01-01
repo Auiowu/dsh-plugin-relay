@@ -1,0 +1,17 @@
+{
+  "name": "dsh-relay-protocol",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DSH Relay 局域网直连协议 v1 契约：规范、JSON Schema 与 fixtures",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "validate": "node scripts/validate-fixtures.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.17.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
