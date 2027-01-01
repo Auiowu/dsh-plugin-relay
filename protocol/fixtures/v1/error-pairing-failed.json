@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "pairing_failed",
+    "message": "配对失败，请重新生成配对码后再试。"
+  }
+}

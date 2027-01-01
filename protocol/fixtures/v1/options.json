@@ -1,0 +1,50 @@
+{
+  "models": {
+    "supported": true,
+    "options": [
+      {
+        "id": "model-alpha",
+        "label": "示例模型 A",
+        "description": "用于演示的默认模型",
+        "reasoning": {
+          "supported": true,
+          "options": [
+            {
+              "id": "low",
+              "label": "低"
+            },
+            {
+              "id": "medium",
+              "label": "中"
+            },
+            {
+              "id": "high",
+              "label": "高"
+            }
+          ],
+          "defaultOptionId": "medium"
+        }
+      },
+      {
+        "id": "model-beta",
+        "label": "示例模型 B",
+        "reasoning": {
+          "supported": false,
+          "options": [],
+          "defaultOptionId": null
+        }
+      }
+    ],
+    "defaultModelId": "model-alpha"
+  },
+  "team": {
+    "supported": true,
+    "defaultEnabled": false,
+    "parallelLimit": {
+      "supported": false,
+      "min": null,
+      "max": null,
+      "default": null
+    }
+  }
+}

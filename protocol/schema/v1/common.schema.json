@@ -1,0 +1,740 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dsh-relay.invalid/schema/v1/common.schema.json",
+  "title": "DSH Relay protocol v1 - common models",
+  "$defs": {
+    "ProtocolVersion": {
+      "const": 1,
+      "description": "协议主版本，当前固定为 1"
+    },
+    "Timestamp": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Unix epoch 毫秒（int64，JSON integer）"
+    },
+    "Seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "会话内持久事件序号（int64）；0 表示尚无事件"
+    },
+    "ClientMessageId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{8,64}$"
+    },
+    "SessionStatus": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "running",
+        "awaiting_action",
+        "error"
+      ]
+    },
+    "ErrorCode": {
+      "type": "string",
+      "enum": [
+        "invalid_request",
+        "unauthorized",
+        "forbidden",
+        "not_found",
+        "method_not_allowed",
+        "unsupported_media_type",
+        "version_unsupported",
+        "pairing_failed",
+        "pairing_expired",
+        "rate_limited",
+        "conflict",
+        "not_supported",
+        "payload_too_large",
+        "internal"
+      ]
+    },
+    "ErrorDetail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "面向开发者的可读说明，不含敏感信息"
+        },
+        "details": {
+          "type": "object",
+          "description": "可选的结构化补充；客户端必须容忍未知键"
+        }
+      }
+    },
+    "ErrorBody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/ErrorDetail"
+        }
+      }
+    },
+    "Capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "models",
+        "reasoning",
+        "team",
+        "teamParallelLimit"
+      ],
+      "properties": {
+        "models": {
+          "type": "boolean"
+        },
+        "reasoning": {
+          "type": "boolean"
+        },
+        "team": {
+          "type": "boolean"
+        },
+        "teamParallelLimit": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ServerInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "protocolVersion",
+        "serverVersion",
+        "pairingEnabled",
+        "capabilities"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "电脑的显示名"
+        },
+        "protocolVersion": {
+          "$ref": "#/$defs/ProtocolVersion"
+        },
+        "serverVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "插件实现版本（semver 字符串，不作为能力判断依据）"
+        },
+        "pairingEnabled": {
+          "type": "boolean",
+          "description": "当前是否存在可立即使用的配对码/配对窗口"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/Capabilities"
+        }
+      }
+    },
+    "DeviceInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "platform",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "例如 android；客户端须容忍未知值"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "Workspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "ReasoningOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
+    "ReasoningOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supported",
+        "options",
+        "defaultOptionId"
+      ],
+      "properties": {
+        "supported": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReasoningOption"
+          },
+          "maxItems": 32
+        },
+        "defaultOptionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "ModelOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "reasoning"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "reasoning": {
+          "$ref": "#/$defs/ReasoningOptions"
+        }
+      }
+    },
+    "ModelsOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supported",
+        "options",
+        "defaultModelId"
+      ],
+      "properties": {
+        "supported": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModelOption"
+          },
+          "maxItems": 128
+        },
+        "defaultModelId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
+    "ParallelLimitOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supported",
+        "min",
+        "max",
+        "default"
+      ],
+      "properties": {
+        "supported": {
+          "type": "boolean"
+        },
+        "min": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 64
+        },
+        "max": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 64
+        },
+        "default": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 64
+        }
+      }
+    },
+    "TeamOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supported",
+        "defaultEnabled",
+        "parallelLimit"
+      ],
+      "properties": {
+        "supported": {
+          "type": "boolean"
+        },
+        "defaultEnabled": {
+          "type": "boolean"
+        },
+        "parallelLimit": {
+          "$ref": "#/$defs/ParallelLimitOptions"
+        }
+      }
+    },
+    "SessionSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "workspaceId",
+        "workspaceName",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "workspaceId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "workspaceName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "status": {
+          "$ref": "#/$defs/SessionStatus"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "SessionSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modelId",
+        "reasoning",
+        "teamEnabled",
+        "teamMaxParallel"
+      ],
+      "properties": {
+        "modelId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "models.supported=false 时为 null"
+        },
+        "reasoning": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "当前模型不支持推理等级时为 null"
+        },
+        "teamEnabled": {
+          "type": "boolean"
+        },
+        "teamMaxParallel": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 64,
+          "description": "不支持并行上限时为 null"
+        }
+      }
+    },
+    "SettingsPatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reasoning": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "teamEnabled": {
+          "type": "boolean"
+        },
+        "teamMaxParallel": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 64
+        }
+      }
+    },
+    "MessageEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "type",
+        "ts",
+        "messageId",
+        "role",
+        "content",
+        "status"
+      ],
+      "properties": {
+        "seq": {
+          "$ref": "#/$defs/Seq",
+          "minimum": 1
+        },
+        "type": {
+          "const": "message"
+        },
+        "ts": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "user",
+            "assistant",
+            "system"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 131072
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "clientMessageId": {
+          "$ref": "#/$defs/ClientMessageId"
+        },
+        "turnId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "enum": [
+                  "user",
+                  "system"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "const": "complete"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ToolEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "type",
+        "ts",
+        "toolId",
+        "name",
+        "title",
+        "status"
+      ],
+      "properties": {
+        "seq": {
+          "$ref": "#/$defs/Seq",
+          "minimum": 1
+        },
+        "type": {
+          "const": "tool"
+        },
+        "ts": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "toolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "started",
+            "completed",
+            "failed"
+          ]
+        },
+        "turnId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
+    },
+    "TurnEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "type",
+        "ts",
+        "turnId",
+        "status"
+      ],
+      "properties": {
+        "seq": {
+          "$ref": "#/$defs/Seq",
+          "minimum": 1
+        },
+        "type": {
+          "const": "turn"
+        },
+        "ts": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "turnId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "started",
+            "completed",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "errorCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "SessionSummaryEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "type",
+        "ts"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "status"
+          ]
+        },
+        {
+          "required": [
+            "title"
+          ]
+        },
+        {
+          "required": [
+            "lastMessagePreview"
+          ]
+        }
+      ],
+      "properties": {
+        "seq": {
+          "$ref": "#/$defs/Seq",
+          "minimum": 1
+        },
+        "type": {
+          "const": "session"
+        },
+        "ts": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "status": {
+          "$ref": "#/$defs/SessionStatus"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "lastMessagePreview": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        }
+      }
+    },
+    "SessionEvent": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/MessageEvent"
+        },
+        {
+          "$ref": "#/$defs/ToolEvent"
+        },
+        {
+          "$ref": "#/$defs/TurnEvent"
+        },
+        {
+          "$ref": "#/$defs/SessionSummaryEvent"
+        }
+      ]
+    }
+  }
+}

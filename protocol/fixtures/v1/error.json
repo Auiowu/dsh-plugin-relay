@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "version_unsupported",
+    "message": "协议版本缺失或不受支持，本服务仅支持版本 1。",
+    "details": {
+      "supported": [
+        1
+      ]
+    }
+  }
+}

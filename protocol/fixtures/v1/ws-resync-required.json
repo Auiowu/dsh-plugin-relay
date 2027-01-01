@@ -1,0 +1,7 @@
+{
+  "type": "resync_required",
+  "sessionId": "ses_01",
+  "reason": "backlog_exceeded",
+  "afterSeq": 3,
+  "latestSeq": 640
+}

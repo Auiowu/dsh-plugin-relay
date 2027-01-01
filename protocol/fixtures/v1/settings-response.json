@@ -1,0 +1,9 @@
+{
+  "sessionId": "ses_01",
+  "settings": {
+    "modelId": "model-beta",
+    "reasoning": null,
+    "teamEnabled": true,
+    "teamMaxParallel": null
+  }
+}

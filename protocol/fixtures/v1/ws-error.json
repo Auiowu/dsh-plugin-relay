@@ -1,0 +1,9 @@
+{
+  "type": "error",
+  "error": {
+    "code": "not_found",
+    "message": "会话不存在或已删除。"
+  },
+  "sessionId": "ses_missing",
+  "requestType": "subscribe"
+}

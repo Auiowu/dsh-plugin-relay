@@ -1,0 +1,12 @@
+{
+  "items": [
+    {
+      "id": "ws_personal",
+      "name": "个人项目"
+    },
+    {
+      "id": "ws_work",
+      "name": "工作区示例"
+    }
+  ]
+}

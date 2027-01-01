@@ -1,0 +1,25 @@
+{
+  "sessionId": "ses_01",
+  "events": [
+    {
+      "seq": 8,
+      "type": "message",
+      "ts": 1798761660000,
+      "messageId": "msg_u1",
+      "role": "user",
+      "content": "请检查 README 的安装步骤，并补充缺失的命令。",
+      "status": "complete",
+      "clientMessageId": "c-7f3a9b2e-1",
+      "turnId": "turn_1"
+    },
+    {
+      "seq": 9,
+      "type": "turn",
+      "ts": 1798761660001,
+      "turnId": "turn_1",
+      "status": "started"
+    }
+  ],
+  "latestSeq": 12,
+  "hasMoreBefore": true
+}
