@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- 2027-01-01：修复多网卡/带虚拟化主机上默认 `advertiseHost` 误选虚拟网卡地址的问题：`src/tls.ts` 新增异步 `resolveAdvertiseHost()`，配置为空时用 `node:dgram` UDP `connect()` 探测默认路由本地 IPv4（不发包、短超时），失败回退时按接口名排除 vEthernet/Hyper-V/WSL/VMware/VMnet/VirtualBox/Host-Only/Docker/TAP/TUN/Tailscale/ZeroTier/Loopback/Bluetooth 等虚拟/隧道网卡与 `169.254.*`/回环、带数字后缀的重复适配器名靠后、再按私有网段排序，最后退回 `127.0.0.1`；配置 `advertiseHost` 显式值仍优先且非法值不崩溃；`RelayServer.start()` 在暴露配对信息前完成一次解析，配对 URI、`pairing.json`、本地辅助接口与启动日志使用同一地址。新增默认路由/回退/配置覆盖/配对 URI 一致性测试（`test/tls.test.ts`、`test/http.test.ts`，共 110 项测试）。
 - 2027-01-01：修复打包产物在真实 ESM 环境无法导入的问题（`Dynamic require of "crypto" is not supported`）：`scripts/build.mjs` 通过 esbuild banner 注入 `node:module` 的 `createRequire` 兼容层，使打包的 CJS 依赖（`ws`、`selfsigned`、`@peculiar/x509`、`pkijs` 等）对 Node 内置模块与可选包的 `require()` 正常工作；新增 `scripts/verify-bundle.mjs` 与 `npm run verify:bundle`（真实 ESM 导入、导出断言、假 ctx 的 `apply`、真实 TLS/HTTPS、loopback 配对与清理），CI/发布工作流在 build 后运行并在解包 tarball 后再次校验；`@deepseek-ai/schemastery` 作为 devDependency（`3.21.1-alpha.1`，不打包）用于类型检查与本地/CI 导入冒烟。
 
 ### Changed

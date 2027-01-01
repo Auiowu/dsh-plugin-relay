@@ -50,7 +50,7 @@ DSH Relay（Android APP，另一仓库 Auiowu/DSH-Relay）
 | `src/relay/dsh-types.ts` | 适配层用到的 DSH Host API 最小结构化类型（按 DSH 0.4.1-alpha.1 源码核对） |
 | `src/util.ts` | 日志接口、互斥队列、CSPRNG token、SHA-256、常量时间比较、码点截断等 |
 | `scripts/build.mjs` / `clean.mjs` | esbuild 单文件 ESM 构建（生成 `dist/index.js`）；清理构建产物 |
-| `test/*.test.ts` | 8 个测试文件、105 项测试：配对、TLS、HTTP、WS、连接状态机、适配事件、设置、DSH 后端 |
+| `test/*.test.ts` | 8 个测试文件、110 项测试：配对、TLS（含默认路由/回退选地址）、HTTP、WS、连接状态机、适配事件、设置、DSH 后端 |
 
 ## 3. 协议、事件流与持久日志
 

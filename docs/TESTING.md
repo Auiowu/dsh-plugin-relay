@@ -20,7 +20,7 @@ npm pack --dry-run
 
 - `npm ci`：成功安装开发依赖（`typescript`、`esbuild`、`ajv`、`selfsigned`、`ws`、`@types/node`、`@types/ws`、`@deepseek-ai/schemastery`，后者仅用于类型检查与构建导入冒烟，不打包）。
 - `npm run typecheck`（`tsc --noEmit`）：通过，无类型错误。
-- `npm test`：8 个测试文件、**105 项通过 / 0 失败 / 0 跳过**（`tests 105`、`pass 105`、`fail 0`）；本地执行使用 Node v26.14.0（满足 `engines.node >=24`），CI 使用 Node 24。
+- `npm test`：8 个测试文件、**110 项通过 / 0 失败 / 0 跳过**（`tests 110`、`pass 110`、`fail 0`）；本地执行使用 Node v26.14.0（满足 `engines.node >=24`），CI 使用 Node 24。
 - `npm run build`：成功，输出 `dist/index.js`（单文件 ESM，v0.1.0，约 1.1 MB；`ws`/`selfsigned` 已打包，`@deepseek-ai/*` 与 Node 内置模块 external；banner 注入 `node:module` 的 `createRequire` 兼容打包内 CJS 依赖的动态 `require`）。
 - `npm run verify:bundle`：通过——从真实 ESM 文件导入 `dist/index.js`，断言 `apply`/`name`/`inject`/`Config` 与默认配置；用假 Cordis ctx 执行 `apply`（只记录 `ctx.on`/`ctx.effect`，不连真实 DSH），真实生成 TLS 证书并在 `127.0.0.1` 临时端口启动 HTTPS，验证 `/v1/info` 与带本地口令的 `/v1/local/pairing`，再执行清理并确认无 error 日志。
 - `npm pack --dry-run`（触发 `prepack` 再 build）：通过，10 个文件：`README.md`、`cordis.patch.yml`、`dist/index.js`、`docs/DETAIL.md`、`docs/DETAIL.zh.md`、`docs/preview.svg`、`icon.svg`、`locale/en.json`、`locale/zh.json`、`package.json`；生成 `dsh-plugin-relay-0.1.0.tgz`。
@@ -46,13 +46,13 @@ npm run validate
 - 工作流只创建草稿，不自动发布；无签名配置、无 npm 发布配置；许可证与分发方式（D6 / P-109）仍待定。
 - `main` 受保护：合并需 PR + 独立评审 + CI 绿，作者不得自行合并；CI 工件不入库。
 
-## 3. 测试覆盖范围（8 个文件 / 105 项）
+## 3. 测试覆盖范围（8 个文件 / 110 项）
 
 | 测试文件 | 覆盖内容 |
 | --- | --- |
 | `test/pairing.test.ts` | 配对码 256-bit base64url、TTL、一次性消费、错误 5 次作废、4 次失败后正确码仍可用、新码使旧码失效、禁用配对、URI 往返（含 IPv6/name 省略）、滑动窗口限流、设备存储只存令牌哈希与撤销 fail-closed、回环辅助接口守卫 |
-| `test/tls.test.ts` | 局域网 IPv4 排序、`advertiseHost` 选择、证书 SAN、首启生成与持久化指纹稳定、损坏/过期轮换、真实 TLS 握手（127.0.0.1） |
-| `test/http.test.ts` | 协议版本头、未认证/错误认证、认证先于路由、405 `Allow`、配对流程与本地设备管理、配对 schema/IP 限流/失败作废/TTL/统一失败体、`localControl:false`、会话筛选分页与游标、快照/事件 seq 不变量、消息字段校验/幂等/冲突、取消、设置 GET/PATCH 与能力降级、模型/团队选项降级、设备限流 429 + `Retry-After`、日志与 `pairing.json`/`devices.json` 不泄露明文、内部错误不回显堆栈、本地口令（缺失/错误/仅回环/关闭）、口令持久化与常量时间校验及格式修复、撤销持久化失败 fail-closed |
+| `test/tls.test.ts` | 局域网 IPv4 排序、`advertiseHost` 选择（默认路由探测优先、探测失败回退排除虚拟/隧道/链路本地网卡、带数字后缀适配器靠后、配置显式值优先且非法值不崩溃）、探测不抛错、证书 SAN、首启生成与持久化指纹稳定、损坏/过期轮换、真实 TLS 握手（127.0.0.1） |
+| `test/http.test.ts` | 协议版本头、未认证/错误认证、认证先于路由、405 `Allow`、配对流程与本地设备管理、配对 schema/IP 限流/失败作废/TTL/统一失败体、`localControl:false`、会话筛选分页与游标、快照/事件 seq 不变量、消息字段校验/幂等/冲突、取消、设置 GET/PATCH 与能力降级、模型/团队选项降级、设备限流 429 + `Retry-After`、日志与 `pairing.json`/`devices.json` 不泄露明文、内部错误不回显堆栈、本地口令（缺失/错误/仅回环/关闭）、口令持久化与常量时间校验及格式修复、撤销持久化失败 fail-closed、解析后的 advertiseHost 与配对 URI/`pairing.json` 一致（含解析器抛错回退） |
 | `test/ws.test.ts` | upgrade 拒绝（缺凭据/错误版本/未知路径）、hello 必需且版本不符 `4426`/非法 `1008`、5 秒无首帧 `4408`、订阅回放/跨会话实时事件与 delta、resync（`seq_ahead`/`backlog_exceeded`/`gap_unavailable`/会话删除）、订阅不存在会话 `4404`、非法帧 error 与重复违规 `1008`、>2 MiB 帧 `1009`、撤销后 upgrade 401 与在线连接 `4403`、空闲 45 秒 `4408`、控制帧洪泛 `4429` |
 | `test/connection.test.ts` | 单连接状态机的确定性驱动：hello、订阅/退订、回放边界、delta、心跳/空闲、背压与关闭码 |
 | `test/adapter-events.test.ts` | 事件映射与 seq 连续、未知/不映射 DSH 事件推进游标且不重复全量扫描、助手 delta 与 `a_<turn>_<step>` 对齐、原生 `user/message` 先到时不重复、prompt 拒绝清除 in-flight、并发同 `clientMessageId` 共享结果、`dispose` 幂等释放 |
@@ -63,7 +63,7 @@ npm run validate
 
 ## 4. 已验证与未验证
 
-**已验证（自动化测试 + 实测命令 + CI）**：上述 105 项测试；协议契约 28/28 valid 与 5/5 invalid；typecheck；build；pack 10 个文件；Plugin CI PR 与 `main` 均绿。测试内使用真实 `node:https`/`ws` 与自签证书完成握手和协议交互，并使用 fake DSH 验证适配层；**这些不等于真实 DSH 进程内运行**。
+**已验证（自动化测试 + 实测命令 + CI）**：上述 110 项测试；协议契约 28/28 valid 与 5/5 invalid；typecheck；build；pack 10 个文件；Plugin CI PR 与 `main` 均绿。测试内使用真实 `node:https`/`ws` 与自签证书完成握手和协议交互，并使用 fake DSH 验证适配层；**这些不等于真实 DSH 进程内运行**。
 
 **未覆盖 / 未验证（不得写成已验证）**：
 

@@ -63,7 +63,7 @@ npm pack --dry-run    # 校验发布内容（prepack 会先 build）
 - 团队：`agentTeams` 为可选社区服务且无并发/人数上限写 API → `team.supported=false`、`teamParallelLimit=false`；`teamEnabled:true` 与非 null `teamMaxParallel` 返回 409 `not_supported`，`false`/`null` 允许并解析为 false/null。
 - 取消：`sessionController.state({sessionId})` 的 `running` 为真时调用 `sessionController.cancel({sessionId})` 并返回 `cancelRequested=true`，否则 false。
 - 审批/提问：不调用 approval/userQuestions 接口，不自动批准；仅状态提示与发送 409。
-- 配置：`Config` 用 `@deepseek-ai/schemastery`（external，由 DSH 提供）；数据目录默认 `$DSH_HOME/data/dsh-plugin-relay`，可用 `dataDir` 配置覆盖。
+- 配置：`Config` 用 `@deepseek-ai/schemastery`（external，由 DSH 提供）；数据目录默认 `$DSH_HOME/data/dsh-plugin-relay`，可用 `dataDir` 配置覆盖。**默认 `advertiseHost` 解析**：配置合法 IPv4/IPv6 字面量时直接使用；为空（或非法）时 `RelayServer.start()` 调用 `resolveAdvertiseHost()`，先用 `node:dgram` UDP `connect()` 探测出站默认路由的本地 IPv4（不发包，单目标 300ms 超时，依次尝试公共地址），失败则回退到按接口名排除虚拟/隧道/容器网卡（vEthernet、Hyper-V、WSL、VMware/VMnet、VirtualBox、Host-Only、Docker、TAP/TUN、Tailscale、ZeroTier、Loopback、Bluetooth、WireGuard 等）并排除回环与 `169.254.*` 的候选；带空格数字后缀的重复适配器名（如「以太网 5」，Windows 上常见于 VirtualBox/Host-Only）排在普通名字之后，再按私有网段排序，最后退回 `127.0.0.1`。解析在主监听启动前完成一次，`/v1/local/pairing` 返回的 `pairingUri`、`pairing.json` 与启动日志中的 advertise host 使用同一结果；证书 SAN 仍包含所有非内部本地 IPv4（含默认主 IP），因此换网卡/多 IP 不影响指纹 pin。解析失败/抛错不会阻断启动。
 
 ## 5. 配对与本地辅助接口
 

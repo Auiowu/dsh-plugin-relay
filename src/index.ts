@@ -112,7 +112,7 @@ export function apply(ctx: PluginContext, config: RelayConfig): void {
         await server.start()
         if (stopped) { await server.stop(); return }
         const port = server.actualPort()
-        logger.info('DSH Relay listening on https://' + resolved.bindHost + ':' + String(port) + ' (protocol v1, TLS fingerprint ' + tls.fingerprint + ')')
+        logger.info('DSH Relay listening on https://' + resolved.bindHost + ':' + String(port) + ' (advertise host ' + server.advertiseHostAddress + ', protocol v1, TLS fingerprint ' + tls.fingerprint + ')')
         logger.info('Pairing info: read the local control token from ' + path.join(dataDir, 'local-control.secret') + ' and call loopback GET https://127.0.0.1:' + String(port) + '/v1/local/pairing with X-DSH-Relay-Protocol: 1 and X-DSH-Relay-Local-Token (see ' + path.join(dataDir, 'pairing.json') + '; the local token, pairing code and URI are never logged or written to pairing.json)')
       } catch (error) {
         logger.error('DSH Relay failed to start: ' + errorName(error) + ' ' + errorMessage(error))

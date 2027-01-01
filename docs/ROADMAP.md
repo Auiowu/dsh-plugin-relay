@@ -10,7 +10,7 @@
 | M0 文档基线 | 已完成（2026-12-31） | 文档体系与决策基线 |
 | M1 方案决策就绪 | 已完成（2027-01-01） | D1–D5 已确认；工程决定见 P-004–P-009；D6 待定 |
 | M2 协议与技术验证 | 部分完成（协议 v1 已完成；真实 DSH 加载未做） | 协议 v1 已合并（PR #1/#2）；自动化/测试内真实 TLS+WS/fake DSH 已验证；隔离 profile 未验证 |
-| M3 MVP 实现 | 已完成（代码合并；真机端到端未完成） | 插件 0.1.0 已合并（PR #3，`main` `5862e61`）；105/105 测试、typecheck、build、pack 与 Plugin CI 通过 |
+| M3 MVP 实现 | 已完成（代码合并；真机端到端未完成） | 插件 0.1.0 已合并（PR #3，`main` `5862e61`）；110/105 测试、typecheck、build、pack 与 Plugin CI 通过 |
 | M4 安全硬化与发布准备 | 进行中 | 自动化安全验证已有；真机/真实 DSH/性能压测/发布与分发待完成 |
 
 ## M0 文档基线 — 已完成（2026-12-31）
@@ -32,7 +32,7 @@
 
 - [x] 协议 v1 初版（PR #1，`90e180d`；历史重写前为 `bb3ddc4`）与评审澄清（PR #2，`c773a9f`）合并。
 - [x] 协议 fixtures 校验：28/28 valid 通过、5/5 invalid 被拒绝、manifest 全覆盖。
-- [x] 插件在 Node 24 下 typecheck、105 项测试、单文件 ESM build、pack（10 个文件）全部通过。
+- [x] 插件在 Node 24 下 typecheck、110 项测试、单文件 ESM build、pack（10 个文件）全部通过。
 - [x] 测试内真实 HTTPS/WSS 服务与自签 TLS 握手、配对/令牌/WS 状态机、DSH 适配层用 fake Host 服务验证。
 - [ ] 在隔离 profile 的真实 DSH 运行时中加载/启用/停用插件，记录实际日志与清理结果（未开始；不得写成已验证）。
 - [ ] 真实 `sessionController.prompt`、`agent/assistant-stream`、`modelController.catalog`、`observeState`/`pendingInput` 行为联调（未开始）。
@@ -44,7 +44,7 @@
 - [x] 实现首版能力与边界：REST 路由、WS 订阅/回放/delta/resync/心跳/背压、设备配对/撤销、仅回环本地辅助接口。
 - [x] 实现 DSH 适配：会话/工作区/模型选项、会话级设置、发送幂等、取消、事件映射与每会话持久 relay 日志。
 - [x] 团队/并行上限声明不支持并返回 `409 not_supported`；审批/提问不代批。
-- [x] 可重复命令与测试：`npm ci`、typecheck、`npm test`（105 项 / 8 文件）、build、pack；协议 `npm run validate`。
+- [x] 可重复命令与测试：`npm ci`、typecheck、`npm test`（110 项 / 8 文件）、build、pack；协议 `npm run validate`。
 - [x] 更新结构、架构、决策、安全、测试、贡献与 CHANGELOG 文档。
 - [x] CI：`Plugin CI` 在 PR #3（run 53103215538）与 `main` 合并后（run 53103531392）均为 success。
 - [ ] 与手机端完成一次真机端到端联调（未开始）。
