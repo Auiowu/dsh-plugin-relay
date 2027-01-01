@@ -27,7 +27,7 @@ npm ci
 npm run validate
 ```
 
-当前基线：typecheck 通过；8 个测试文件、105 项测试全部通过；build 输出单文件 ESM `dist/index.js`；pack 10 个文件；协议 28/28 valid、5/5 invalid。测试使用 fake backend 与 fake DSH，不需要真实 DSH、外网或用户 profile。
+当前基线：typecheck 通过；8 个测试文件、110 项测试全部通过；build 输出单文件 ESM `dist/index.js`；pack 10 个文件；协议 28/28 valid、5/5 invalid。测试使用 fake backend 与 fake DSH，不需要真实 DSH、外网或用户 profile。
 
 ## 分支、PR 与评审
 

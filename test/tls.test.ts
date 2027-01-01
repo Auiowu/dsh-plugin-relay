@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import https from 'node:https'
 import os from 'node:os'
 import path from 'node:path'
-import { buildAltNames, certificateFingerprint, ensureTlsCertificate, localIPv4Addresses, pickAdvertiseHost } from '../src/tls.ts'
+import { buildAltNames, certificateFingerprint, detectDefaultRouteIPv4, ensureTlsCertificate, isVirtualInterfaceName, localIPv4Addresses, pickAdvertiseHost, resolveAdvertiseHost } from '../src/tls.ts'
 
 async function withTemp(fn: (dir: string) => Promise<void>): Promise<void> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'dsh-relay-tls-'))
@@ -46,6 +46,82 @@ test('certificate SANs include localhost, loopback and detected LAN IPv4 address
   assert.ok(alt.ips.includes('192.168.31.7'))
   assert.ok(alt.ips.includes('10.0.0.5'))
   assert.ok(alt.ips.includes('192.168.50.4'))
+})
+
+function multiNicInterfaces(): NodeJS.Dict<os.NetworkInterfaceInfo[]> {
+  const iface = (address: string, family: 'IPv4' | 'IPv6' = 'IPv4', internal = false): os.NetworkInterfaceInfo => ({
+    address, netmask: '255.255.255.0', family, mac: '00:00:00:00:00:00', internal,
+    ...(family === 'IPv4' ? { cidr: address + '/24' } : { scopeid: 0, cidr: address + '/64' }),
+  } as os.NetworkInterfaceInfo)
+  return {
+    'vEthernet (WSL)': [iface('172.26.128.1')],
+    'VMware Network Adapter VMnet1': [iface('192.168.13.1')],
+    'VMware Network Adapter VMnet8': [iface('192.168.17.1')],
+    'VirtualBox Host-Only Network': [iface('192.168.56.1')],
+    'vEthernet (Default Switch)': [iface('192.168.240.1')],
+    'vEthernet (管理)': [iface('169.254.232.143')],
+    'Loopback Pseudo-Interface 1': [iface('127.0.0.1', 'IPv4', true)],
+    '以太网 5': [iface('192.168.56.1')],
+    '以太网': [iface('172.20.10.8')],
+  }
+}
+
+test('default-route detection wins over interface ordering: real 172.28 NIC is advertised despite 192.168 virtual adapters', async () => {
+  const interfaces = multiNicInterfaces()
+  // With virtual adapters filtered, the offline fallback already resolves the physical 172.28 NIC.
+  assert.equal(pickAdvertiseHost('', interfaces), '172.20.10.8')
+  // A real physical 192.168 WLAN would win the private-range ranking, so the route probe must take priority.
+  const unit = (address: string): os.NetworkInterfaceInfo => ({ address, netmask: '255.255.255.0', family: 'IPv4', mac: '00:00:00:00:00:00', internal: false, cidr: address + '/24' } as os.NetworkInterfaceInfo)
+  const ranked: NodeJS.Dict<os.NetworkInterfaceInfo[]> = { WLAN: [unit('192.168.0.11')], '以太网': [unit('172.20.10.8')] }
+  assert.equal(pickAdvertiseHost('', ranked), '192.168.0.11')
+  assert.equal(pickAdvertiseHost('', ranked, '172.20.10.8'), '172.20.10.8')
+  assert.equal(await resolveAdvertiseHost('', { probe: async () => '172.20.10.8', interfaces: ranked }), '172.20.10.8')
+  // Probe results that are not a local non-internal IPv4 address are ignored and fall back to interface ranking.
+  assert.equal(await resolveAdvertiseHost('', { probe: async () => '203.0.113.9', interfaces: ranked }), '192.168.0.11')
+  assert.equal(await resolveAdvertiseHost('', { probe: async () => '127.0.0.1', interfaces: ranked }), '192.168.0.11')
+  assert.equal(await resolveAdvertiseHost('', { probe: async () => '169.254.1.2', interfaces: ranked }), '192.168.0.11')
+})
+
+test('fallback excludes virtual adapters, link-local addresses and numbered duplicate names', async () => {
+  const interfaces = multiNicInterfaces()
+  for (const name of ['vEthernet (WSL)', 'VMware Network Adapter VMnet8', 'VirtualBox Host-Only Network', 'Hyper-V Virtual Ethernet Adapter', 'Docker0', 'Tailscale', 'ZeroTier One', 'TAP-Windows Adapter V9', 'Bluetooth Network Connection', 'WireGuard Tunnel', 'vEthernet (Default Switch)']) {
+    assert.equal(isVirtualInterfaceName(name), true, name)
+  }
+  for (const name of ['以太网', 'WLAN', 'eth0', 'wlan0', 'Ethernet']) assert.equal(isVirtualInterfaceName(name), false, name)
+  // Probe failure -> fallback: VMnet/VirtualBox/link-local excluded, numbered "以太网 5" ranked after the primary "以太网".
+  const offline = await resolveAdvertiseHost('', { probe: async () => undefined, interfaces })
+  assert.equal(offline, '172.20.10.8')
+  const rejected = await resolveAdvertiseHost('', { probe: async () => { throw new Error('udp unavailable') }, interfaces })
+  assert.equal(rejected, '172.20.10.8')
+  // Only virtual adapters left -> loopback rather than an unreachable virtual address.
+  const virtualOnly: NodeJS.Dict<os.NetworkInterfaceInfo[]> = {
+    'vEthernet (Default Switch)': multiNicInterfaces()['vEthernet (Default Switch)'],
+    'VMware Network Adapter VMnet1': multiNicInterfaces()['VMware Network Adapter VMnet1'],
+  }
+  assert.equal(await resolveAdvertiseHost('', { probe: async () => undefined, interfaces: virtualOnly }), '127.0.0.1')
+  // Link-local and loopback-only addresses are never chosen.
+  const linkLocalOnly: NodeJS.Dict<os.NetworkInterfaceInfo[]> = { '以太网': [{ ...(multiNicInterfaces()['以太网']![0]!), address: '169.254.10.20', cidr: '169.254.10.20/16' }] }
+  assert.equal(await resolveAdvertiseHost('', { probe: async () => undefined, interfaces: linkLocalOnly }), '127.0.0.1')
+})
+
+test('explicit advertiseHost wins over route detection; invalid values fall through without throwing', async () => {
+  let probeCalls = 0
+  const probe = async (): Promise<string | undefined> => { probeCalls += 1; return '172.20.10.8' }
+  const interfaces = multiNicInterfaces()
+  assert.equal(await resolveAdvertiseHost('10.1.2.3', { probe, interfaces }), '10.1.2.3')
+  assert.equal(await resolveAdvertiseHost('[fe80::2]', { probe, interfaces }), 'fe80::2')
+  assert.equal(probeCalls, 0, 'explicit config must not touch the network probe')
+  assert.equal(await resolveAdvertiseHost('not-an-ip', { probe, interfaces }), '172.20.10.8')
+  assert.equal(probeCalls, 1)
+  assert.equal(await resolveAdvertiseHost('', { probe: async () => { throw new Error('boom') }, interfaces }), '172.20.10.8')
+  assert.equal(await resolveAdvertiseHost(undefined, { probe: async () => undefined, interfaces: {} }), '127.0.0.1')
+})
+
+test('detectDefaultRouteIPv4 never throws and resolves undefined for malformed or unreachable probe targets', async () => {
+  const started = Date.now()
+  const value = await detectDefaultRouteIPv4([{ address: 'not-an-ip', port: 0 }], 30)
+  assert.equal(value, undefined)
+  assert.ok(Date.now() - started < 2000)
 })
 
 test('first start generates and persists an EC certificate; later starts reuse the same fingerprint', async () => {

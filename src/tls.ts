@@ -1,4 +1,5 @@
 import { createPrivateKey, createHash, X509Certificate } from 'node:crypto'
+import dgram from 'node:dgram'
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import net from 'node:net'
 import os from 'node:os'
@@ -21,7 +22,23 @@ export function certificateFingerprint(certPem: string): string {
   return createHash('sha256').update(x509.raw).digest('hex')
 }
 
-/** Detected non-internal IPv4 addresses, private LAN ranges first. */
+/** Virtual / tunnel / container adapters that must never be advertised as the LAN address. */
+const VIRTUAL_INTERFACE_NAME = /(vethernet|hyper-v|wsl|vmware|vmnet|virtualbox|vbox|host[- ]?only|docker|br-|virbr|tap\d|tap[- ]|\btap\b|tun\d|\btun\b|tailscale|zerotier|loopback|bluetooth|蓝牙|wireguard|^wg\d|utun|ipsec|teredo|isatap|tunnel|npcap|wintun)/i
+/** Windows duplicate adapter names like "Ethernet 2" / "以太网 5" are often virtual host-only NICs. */
+const NUMBERED_INTERFACE_NAME = /\s+\d+$/
+
+export function isVirtualInterfaceName(name: string): boolean {
+  return VIRTUAL_INTERFACE_NAME.test(name.trim())
+}
+
+/** An IPv4 address usable in a pairing URI (not loopback, link-local or unspecified). */
+export function isUsableAdvertiseAddress(ip: string): boolean {
+  if (net.isIPv4(ip) === false) return false
+  if (ip.startsWith('127.') || ip === '0.0.0.0' || ip.startsWith('169.254.')) return false
+  return true
+}
+
+/** Detected non-internal IPv4 addresses, private LAN ranges first. Used for certificate SANs (all addresses). */
 export function localIPv4Addresses(interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces()): string[] {
   const found: string[] = []
   for (const entries of Object.values(interfaces)) {
@@ -39,11 +56,125 @@ export function localIPv4Addresses(interfaces: NodeJS.Dict<os.NetworkInterfaceIn
   return [...new Set(found)].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
 }
 
-/** Pick the IP literal to advertise in pairing URIs. */
-export function pickAdvertiseHost(configured: string | undefined, interfaces?: NodeJS.Dict<os.NetworkInterfaceInfo[]>): string {
-  const value = (configured ?? '').trim().replace(/^\[|\]$/g, '')
-  if (value.length > 0 && net.isIP(value) !== 0) return value
-  return localIPv4Addresses(interfaces)[0] ?? '127.0.0.1'
+function normalizeHostLiteral(value: string | undefined): string | undefined {
+  const clean = (value ?? '').trim().replace(/^\[|\]$/g, '')
+  if (clean.length === 0) return undefined
+  return net.isIP(clean) !== 0 ? clean : undefined
+}
+
+/**
+ * Offline / probe-failure fallback: physical-looking non-internal IPv4 candidates, excluding virtual or tunnel
+ * adapters by interface name and link-local addresses. Numbered duplicate adapter names ("以太网 5", "Ethernet 2")
+ * are ranked last because on Windows they are commonly VirtualBox/Hyper-V host-only NICs.
+ */
+function fallbackIPv4Candidates(interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]>): { ip: string; name: string }[] {
+  const found: { ip: string; name: string }[] = []
+  for (const [name, entries] of Object.entries(interfaces)) {
+    if (isVirtualInterfaceName(name)) continue
+    for (const entry of entries ?? []) {
+      if (entry.family !== 'IPv4' || entry.internal) continue
+      if (!isUsableAdvertiseAddress(entry.address)) continue
+      found.push({ ip: entry.address, name })
+    }
+  }
+  const seen = new Set<string>()
+  const unique = found.filter((item) => { if (seen.has(item.ip)) return false; seen.add(item.ip); return true })
+  const privateRank = (ip: string): number => {
+    if (ip.startsWith('192.168.')) return 0
+    if (ip.startsWith('10.')) return 1
+    if (/^172\.(1[6-9]|2[0-9]|3[01])\./.test(ip)) return 2
+    return 3
+  }
+  return unique.sort((a, b) => {
+    const numbered = (NUMBERED_INTERFACE_NAME.test(a.name) ? 1 : 0) - (NUMBERED_INTERFACE_NAME.test(b.name) ? 1 : 0)
+    return numbered || privateRank(a.ip) - privateRank(b.ip) || a.ip.localeCompare(b.ip)
+  })
+}
+
+/**
+ * Pick the IP literal to advertise in pairing URIs.
+ * Priority: explicit configured literal > default-route address detected by UDP connect > filtered fallback.
+ */
+export function pickAdvertiseHost(configured: string | undefined, interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces(), detected?: string): string {
+  const explicit = normalizeHostLiteral(configured)
+  if (explicit !== undefined) return explicit
+  if (detected !== undefined) {
+    const clean = normalizeHostLiteral(detected)
+    if (clean !== undefined && net.isIPv4(clean) && isUsableAdvertiseAddress(clean) && localIPv4Addresses(interfaces).includes(clean)) return clean
+  }
+  return fallbackIPv4Candidates(interfaces)[0]?.ip ?? '127.0.0.1'
+}
+
+export interface UdpRouteProbeTarget {
+  address: string
+  port: number
+}
+
+/** Public resolvers used only with UDP connect() (which selects a route locally without sending packets). */
+const DEFAULT_ROUTE_PROBE_TARGETS: readonly UdpRouteProbeTarget[] = [
+  { address: '1.1.1.1', port: 53 },
+  { address: '8.8.8.8', port: 53 },
+]
+
+function probeRouteLocalAddress(target: UdpRouteProbeTarget, timeoutMs: number): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    let socket: dgram.Socket | undefined
+    let settled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const finish = (value: string | undefined): void => {
+      if (settled) return
+      settled = true
+      if (timer !== undefined) clearTimeout(timer)
+      try { socket?.close() } catch {}
+      resolve(value)
+    }
+    timer = setTimeout(() => finish(undefined), timeoutMs)
+    try {
+      socket = dgram.createSocket('udp4')
+      socket.once('error', () => finish(undefined))
+      socket.connect(target.port, target.address, () => {
+        try {
+          const local = socket?.address().address
+          finish(local !== undefined && isUsableAdvertiseAddress(local) ? local : undefined)
+        } catch { finish(undefined) }
+      })
+    } catch { finish(undefined) }
+  })
+}
+
+/**
+ * Ask the OS which local IPv4 address would be used for an outbound route. dgram connect() performs no I/O;
+ * each target has a short timeout so startup never blocks on an unreachable network.
+ */
+export async function detectDefaultRouteIPv4(targets: readonly UdpRouteProbeTarget[] = DEFAULT_ROUTE_PROBE_TARGETS, timeoutMs = 300): Promise<string | undefined> {
+  for (const target of targets) {
+    const address = await probeRouteLocalAddress(target, timeoutMs)
+    if (address !== undefined) return address
+  }
+  return undefined
+}
+
+export interface ResolveAdvertiseHostOptions {
+  /** Injected default-route probe (tests use a fake; production uses detectDefaultRouteIPv4). */
+  probe?: () => Promise<string | undefined>
+  interfaces?: NodeJS.Dict<os.NetworkInterfaceInfo[]>
+}
+
+/**
+ * Resolve the address placed into pairing URIs: explicit advertiseHost config wins; otherwise probe the default
+ * route; if that fails, fall back to filtered physical-looking interfaces; last resort 127.0.0.1. Never throws.
+ */
+export async function resolveAdvertiseHost(configured: string | undefined, options: ResolveAdvertiseHostOptions = {}): Promise<string> {
+  const explicit = normalizeHostLiteral(configured)
+  if (explicit !== undefined) return explicit
+  const interfaces = options.interfaces ?? os.networkInterfaces()
+  let detected: string | undefined
+  try {
+    detected = await (options.probe ?? (() => detectDefaultRouteIPv4()))()
+  } catch {
+    detected = undefined
+  }
+  return pickAdvertiseHost(configured, interfaces, detected)
 }
 
 export function buildAltNames(extraHosts: string[] = [], interfaces?: NodeJS.Dict<os.NetworkInterfaceInfo[]>): { dns: string[]; ips: string[] } {

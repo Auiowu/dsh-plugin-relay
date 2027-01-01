@@ -7,7 +7,7 @@
 
 - **这个仓库是什么**：让 Android 手机 APP 通过局域网直连远程电脑上 DeepSeek Harness（DSH）的 Host 插件。
 - **现在在哪**：正式制作阶段。协议 v1 已合并（PR #1、#2）；插件首版 `0.1.0` 已实现并合并（PR #3，`main` `5862e61`）。
-- **已验证**：typecheck、105/105 自动化测试（8 个文件，fake DSH / fake backend + 测试内真实 HTTPS/WSS）、build（单文件 ESM）、`npm pack --dry-run`（10 个文件）、协议 28/28 valid + 5/5 invalid；`Plugin CI` 在 PR 与 `main` 均为绿。
+- **已验证**：typecheck、110/105 自动化测试（8 个文件，fake DSH / fake backend + 测试内真实 HTTPS/WSS）、build（单文件 ESM）、`npm pack --dry-run`（10 个文件）、协议 28/28 valid + 5/5 invalid；`Plugin CI` 在 PR 与 `main` 均为绿。
 - **未验证**：未在真实 DSH 运行时（隔离 profile）加载/启用；未安装到用户现有 DSH profile；未发布；未真机端到端联调；真实模型目录/冷会话/长历史/慢消费者/多设备并发未实测。
 - **谁定方案**：用户。技术实现按已接受决定 P-004–P-009 推进；许可证与分发（D6 / P-109）、后续配对 UI（P-108）、真实兼容范围（P-110）仍待定。
 - **下一步**：在隔离 profile 的真实 DSH 中加载验证 → 真机端到端联调 → 性能与慢消费者压测 → 发布/安装体验与许可证分发。

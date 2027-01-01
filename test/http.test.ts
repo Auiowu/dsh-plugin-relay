@@ -864,5 +864,35 @@ test('unpair and local device revocation fail closed when the device registry ca
   })
 })
 
+test('pairing URI, pairing.json and local pairing helper consistently use the resolved advertise host', async () => {
+  await withServer({ sessions: seedSessions(), advertiseHost: '', resolveAdvertiseHost: async () => '172.20.10.8' }, async (server) => {
+    assert.equal(server.server.advertiseHostAddress, '172.20.10.8')
+    const local = await localReq(server, 'GET', '/v1/local/pairing')
+    assert.equal(local.status, 200, local.text)
+    const uri = new URL(local.json.pairingUri)
+    assert.equal(uri.protocol, 'dshrelay:')
+    assert.equal(uri.searchParams.get('host'), '172.20.10.8')
+    assert.equal(Number(uri.searchParams.get('port')), server.port)
+    assert.equal(uri.searchParams.get('fp'), server.fingerprint)
+    assert.equal(local.json.host, '172.20.10.8')
+    const pairingFile = JSON.parse(await readFile(path.join(server.dataDir, 'pairing.json'), 'utf8'))
+    assert.equal(pairingFile.host, '172.20.10.8')
+    assert.equal(pairingFile.port, server.port)
+    // The one-time code from the advertised URI still pairs when the phone reaches this host on the LAN IP.
+    const code = uri.searchParams.get('code')
+    const pair = await httpsRequest(server.port, 'POST', '/v1/pair', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, device: { name: 'LAN Phone', platform: 'android' } }) })
+    assert.equal(pair.status, 200, pair.text)
+  })
+  await withServer({ sessions: seedSessions(), advertiseHost: '', resolveAdvertiseHost: async () => { throw new Error('route probe unavailable') } }, async (server) => {
+    const host = server.server.advertiseHostAddress
+    assert.ok(host.length > 0)
+    const local = await localReq(server, 'GET', '/v1/local/pairing')
+    assert.equal(local.status, 200, local.text)
+    assert.equal(new URL(local.json.pairingUri).searchParams.get('host'), host)
+    const pairingFile = JSON.parse(await readFile(path.join(server.dataDir, 'pairing.json'), 'utf8'))
+    assert.equal(pairingFile.host, host)
+  })
+})
+
 const _unused = { defaultOptions }
 void _unused

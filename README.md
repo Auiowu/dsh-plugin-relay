@@ -5,7 +5,7 @@
 ## 状态
 
 - **阶段**：正式制作阶段。协议 v1 已合并（PR #1 初版、PR #2 澄清修订）；插件首版 `0.1.0` 已实现并合并到 `main`（PR #3，合并提交 `5862e61`）。
-- **已验证（自动化与 CI）**：`typecheck` 通过；`npm test` 105/105 通过（8 个测试文件，使用 fake DSH / fake backend，并在测试内起真实 HTTPS/WSS 服务）；`npm run build` 成功生成单文件 ESM `dist/index.js`；`npm pack --dry-run` 为 10 个文件；协议契约 28/28 valid、5/5 invalid 校验通过；PR #3 的 `Plugin CI`（run 53103215538）与合并后 `main` 的 `Plugin CI`（run 53103531392）均为绿。
+- **已验证（自动化与 CI）**：`typecheck` 通过；`npm test` 110/110 通过（8 个测试文件，使用 fake DSH / fake backend，并在测试内起真实 HTTPS/WSS 服务）；`npm run build` 成功生成单文件 ESM `dist/index.js`；`npm pack --dry-run` 为 10 个文件；协议契约 28/28 valid、5/5 invalid 校验通过；PR #3 的 `Plugin CI`（run 53103215538）与合并后 `main` 的 `Plugin CI`（run 53103531392）均为绿。
 - **未验证**：尚未在真实 DSH 运行时（隔离 profile）加载/启用；未安装到用户现有 DSH profile；未发布、未上架；未与手机端做真机端到端联调；真实模型目录、冷会话、长历史、真实慢消费者与多设备并发性能未实测；草稿 Release 工作流仅冒烟了手动构建路径，真实 `v*` tag 触发草稿 Release 未实测。
 - **待定**：许可证与分发方式（工作区决策 D6）。
 
@@ -67,7 +67,7 @@ npm run validate
 | `port` | number | `48765` | 1–65535；HTTPS 与 WSS 共用端口 |
 | `bindHost` | string | `0.0.0.0` | 监听的 IPv4/IPv6 字面量；`0.0.0.0` 表示所有接口 |
 | `serverName` | string | 空 | 展示给已配对设备的名称；空则取主机名（≤64 字符） |
-| `advertiseHost` | string | 空 | 写入配对 URI 的 IP 字面量；空则取检测到的首个局域网 IPv4（私有地址优先），再退回 `127.0.0.1` |
+| `advertiseHost` | string | 空 | 写入配对 URI 的 IP 字面量；空则通过 UDP `connect()` 默认路由探测选择主网卡地址（不实际发包），探测失败时按接口名排除虚拟/隧道网卡与 `169.254.*`、并把带数字后缀的重复适配器名排在后面，再按私有网段排序，最后退回 `127.0.0.1`；证书 SAN 仍包含所有本地 IPv4 |
 | `pairingTtlSeconds` | number | `120` | 60–300；一次性配对码有效期（秒） |
 | `allowPairing` | boolean | `true` | 是否允许回环用户生成配对码 |
 | `localControl` | boolean | `true` | 是否启用仅回环的 `/v1/local/*` 配对与设备管理辅助接口；`false` 时全部 404 |
@@ -100,7 +100,7 @@ $headers = @{ "X-DSH-Relay-Protocol" = "1"; "X-DSH-Relay-Local-Token" = $secret 
 
 ## 测试与 CI
 
-- 本地：`npm run typecheck`、`npm test`（105 项 / 8 文件）、`npm run build`、`npm run verify:bundle`、`npm pack --dry-run`；协议：`cd protocol && npm run validate`。
+- 本地：`npm run typecheck`、`npm test`（110 项 / 8 文件）、`npm run build`、`npm run verify:bundle`、`npm pack --dry-run`；协议：`cd protocol && npm run validate`。
 - CI：[`.github/workflows/ci.yml`](.github/workflows/ci.yml)，工作流 `Plugin CI`，作业/检查名 `Typecheck, test, build, pack (Node 24)`；触发于 `pull_request`、推送 `main` 与 `workflow_dispatch`；步骤为 `npm ci` → typecheck → test → build → `npm run verify:bundle` → `npm pack --dry-run` → `npm pack --pack-destination dist` → 解包校验 tarball 内 `dist/index.js` 与构建产物一致并再次冒烟 → 上传 `dist/*.tgz` 为 `dsh-plugin-relay-bundle` 工件。
 - 发布：[`.github/workflows/release.yml`](.github/workflows/release.yml)，工作流 `Release Plugin`；仅 push `v*` tag 时创建草稿 GitHub Release，手动 `workflow_dispatch` 或普通 push 只构建/上传 artifact，见上「发布与草稿 Release」。
 - 证据与覆盖范围、未覆盖项见 [`docs/TESTING.md`](docs/TESTING.md)。

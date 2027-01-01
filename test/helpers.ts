@@ -256,6 +256,8 @@ export interface TestServerOptions {
   rateLimitPerMinute?: number
   maxConnections?: number
   localControl?: boolean
+  advertiseHost?: string
+  resolveAdvertiseHost?: (configured: string) => Promise<string>
   timings?: import('../src/server/connection.ts').ConnectionTimings
   clock?: () => number
   logger?: MemoryLogger
@@ -297,7 +299,8 @@ export async function startTestServer(options: TestServerOptions = {}): Promise<
     bindHost: '127.0.0.1',
     port: 0,
     serverName: backend.name,
-    advertiseHost: '127.0.0.1',
+    advertiseHost: options.advertiseHost ?? '127.0.0.1',
+    resolveAdvertiseHost: options.resolveAdvertiseHost,
     serverVersion: '0.1.0',
     dataDir,
     localControl: options.localControl ?? true,

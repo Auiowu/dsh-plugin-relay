@@ -13,7 +13,7 @@ import { buildPairingUri, type PairingManager } from '../pairing.ts'
 import { LOCAL_TOKEN_HEADER, type LocalControlSecret } from '../local-control.ts'
 import type { DeviceRecord, DeviceStore } from '../store/device-store.ts'
 import { NOOP_LOGGER, errorMessage, errorName, isPlainObject, sha256Hex, truncateCodePoints, type LoggerLike } from '../util.ts'
-import { pickAdvertiseHost } from '../tls.ts'
+import { pickAdvertiseHost, resolveAdvertiseHost } from '../tls.ts'
 import { RelayConnection, type ConnectionTimings, type WsTransport } from './connection.ts'
 import { SlidingWindowLimiter } from './rate-limit.ts'
 import {
@@ -32,6 +32,8 @@ export interface RelayServerOptions {
   port: number
   serverName: string
   advertiseHost: string
+  /** Optional async resolver override (defaults to resolveAdvertiseHost: explicit config > default-route probe > fallback). */
+  resolveAdvertiseHost?: (configured: string) => Promise<string>
   serverVersion: string
   dataDir: string
   localControl: boolean
@@ -95,7 +97,7 @@ export class RelayServer {
   private readonly pairingLimiter: SlidingWindowLimiter
   private readonly deviceLimiter: SlidingWindowLimiter
   private readonly connections = new Set<RelayConnection>()
-  private readonly advertiseHost: string
+  private advertiseHost = '127.0.0.1'
   private httpServer: HttpsServer | undefined
   private wss: WebSocketServer | undefined
   private listening = false
@@ -112,8 +114,10 @@ export class RelayServer {
     this.clock = options.clock ?? Date.now
     this.pairingLimiter = new SlidingWindowLimiter(5, 60_000, this.clock)
     this.deviceLimiter = new SlidingWindowLimiter(options.rateLimitPerMinute, 60_000, this.clock)
-    this.advertiseHost = pickAdvertiseHost(options.advertiseHost)
   }
+
+  /** Resolved IP literal used in pairing URIs and pairing.json (available after start()). */
+  get advertiseHostAddress(): string { return this.advertiseHost }
 
   get connectionCount(): number { return this.connections.size }
   get isListening(): boolean { return this.listening }
@@ -128,6 +132,17 @@ export class RelayServer {
   /** Start TLS listener and WS upgrade handler. */
   async start(): Promise<void> {
     if (this.listening) return
+    // Resolve once, before anything exposes pairing info, so pairing URIs, pairing.json and local helpers agree.
+    let resolvedHost = pickAdvertiseHost(this.options.advertiseHost)
+    try {
+      const resolver = this.options.resolveAdvertiseHost ?? ((configured: string) => resolveAdvertiseHost(configured))
+      const candidate = (await resolver(this.options.advertiseHost)).trim()
+      if (candidate.length > 0) resolvedHost = candidate
+    } catch {
+      // Fall back to configured literal or filtered interface selection; never block startup on address resolution.
+      this.logger.warn('relay: advertise host resolution failed; using fallback address')
+    }
+    this.advertiseHost = resolvedHost
     const server = createServer({
       key: this.options.tls.key,
       cert: this.options.tls.cert,
