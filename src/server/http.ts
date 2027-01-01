@@ -10,6 +10,7 @@ import {
   type ErrorDetail, type ServerInfo,
 } from '../protocol.ts'
 import { buildPairingUri, type PairingManager } from '../pairing.ts'
+import { LOCAL_TOKEN_HEADER, type LocalControlSecret } from '../local-control.ts'
 import type { DeviceRecord, DeviceStore } from '../store/device-store.ts'
 import { NOOP_LOGGER, errorMessage, errorName, isPlainObject, sha256Hex, truncateCodePoints, type LoggerLike } from '../util.ts'
 import { pickAdvertiseHost } from '../tls.ts'
@@ -24,6 +25,7 @@ export interface RelayServerOptions {
   backend: RelayBackend
   devices: DeviceStore
   pairing: PairingManager
+  localSecret: LocalControlSecret
   tls: { cert: string; key: string }
   fingerprint: string
   bindHost: string
@@ -87,6 +89,7 @@ export class RelayServer {
   private readonly backend: RelayBackend
   private readonly devices: DeviceStore
   private readonly pairing: PairingManager
+  private readonly localSecret: LocalControlSecret
   private readonly logger: LoggerLike
   private readonly clock: () => number
   private readonly pairingLimiter: SlidingWindowLimiter
@@ -97,12 +100,14 @@ export class RelayServer {
   private wss: WebSocketServer | undefined
   private listening = false
   private pairingFileTimer: ReturnType<typeof setTimeout> | undefined
+  private pairingInfoChain: Promise<void> = Promise.resolve()
 
   constructor(options: RelayServerOptions) {
     this.options = options
     this.backend = options.backend
     this.devices = options.devices
     this.pairing = options.pairing
+    this.localSecret = options.localSecret
     this.logger = options.logger ?? NOOP_LOGGER
     this.clock = options.clock ?? Date.now
     this.pairingLimiter = new SlidingWindowLimiter(5, 60_000, this.clock)
@@ -197,8 +202,15 @@ export class RelayServer {
     }, 10)
   }
 
+  /** Serialised pairing metadata writer: concurrent timer/handler writes must not race on rename. */
+  private writePairingInfo(): Promise<void> {
+    const run = this.pairingInfoChain.then(() => this.writePairingInfoNow(), () => this.writePairingInfoNow())
+    this.pairingInfoChain = run.then(() => undefined, () => undefined)
+    return run
+  }
+
   /** Write non-secret pairing metadata; never contains a pairing code, URI or token. */
-  private async writePairingInfo(): Promise<void> {
+  private async writePairingInfoNow(): Promise<void> {
     const file = path.join(this.options.dataDir, 'pairing.json')
     await mkdir(this.options.dataDir, { recursive: true, mode: 0o700 })
     const payload = {
@@ -340,7 +352,12 @@ export class RelayServer {
       case 'unpair': {
         const record = device as DeviceRecord
         await this.requireEmptyBody(req)
-        await this.devices.revokeById(record.id)
+        try {
+          await this.devices.revokeById(record.id)
+        } catch (error) {
+          this.logger.error('relay: failed to persist device revocation: ' + errorName(error))
+          throw new ProtocolError('internal', 'An internal error occurred.')
+        }
         this.closeConnectionsForDevice(record.id)
         this.sendEmpty(res, 204)
         return
@@ -445,6 +462,11 @@ export class RelayServer {
     if (!isLoopbackRequest({ remoteAddress: req.socket.remoteAddress, hostHeader: hostValues.length === 1 ? hostValues[0] : undefined })) {
       throw new ProtocolError('forbidden', 'Local helper endpoints are available only from loopback with a loopback Host header.')
     }
+    // Local helpers additionally require the persisted local control secret (constant-time check).
+    const tokenValues = rawHeaderValues(req, LOCAL_TOKEN_HEADER)
+    if (tokenValues.length !== 1 || !this.localSecret.verify((tokenValues[0] as string).trim())) {
+      throw new ProtocolError('forbidden', 'Local helper endpoints require the local control token.')
+    }
     const method = (req.method ?? 'GET').toUpperCase()
     const s = segments.slice(2)
     if (s.length === 1 && s[0] === 'pairing') {
@@ -479,7 +501,13 @@ export class RelayServer {
       if (method !== 'DELETE') throw new ProtocolError('method_not_allowed', 'The method is not allowed for this path.', { headers: { Allow: 'DELETE' } })
       const id = s[1] as string
       if (id.length < 1 || id.length > 128) throw new ProtocolError('invalid_request', 'The device id is invalid.')
-      const removed = await this.devices.revokeById(id)
+      let removed
+      try {
+        removed = await this.devices.revokeById(id)
+      } catch (error) {
+        this.logger.error('relay: failed to persist device revocation: ' + errorName(error))
+        throw new ProtocolError('internal', 'An internal error occurred.')
+      }
       if (removed === undefined) throw new ProtocolError('not_found', 'Device not found.')
       this.closeConnectionsForDevice(id)
       this.sendEmpty(res, 204)

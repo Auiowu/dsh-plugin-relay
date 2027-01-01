@@ -51,7 +51,12 @@ export class RelayEventStore {
       const line = lines[i]?.trim()
       if (!line) continue
       try {
-        const wrapper = JSON.parse(line) as StoredWrapper
+        const wrapper = JSON.parse(line) as StoredWrapper & { cursor?: unknown }
+        if (wrapper.e === undefined && typeof wrapper.cursor === 'number' && Number.isSafeInteger(wrapper.cursor) && wrapper.cursor >= 0) {
+          // A persisted DSH cursor marker: trailing unmapped events were consumed without emitting protocol events.
+          maxD = Math.max(maxD, wrapper.cursor)
+          continue
+        }
         const event = wrapper.e
         if (typeof event?.seq !== 'number' || event.seq !== loaded.length + 1 || typeof event.type !== 'string') { ok = false; break }
         const d = typeof wrapper.d === 'number' && Number.isSafeInteger(wrapper.d) ? wrapper.d : null
@@ -77,9 +82,12 @@ export class RelayEventStore {
   }
 
   async appendDrafts(drafts: SessionEventDraft[], dshSeq: number | null): Promise<SessionEvent[]> {
-    if (drafts.length === 0) return []
     const appended: SessionEvent[] = []
     const lines: string[] = []
+    const advancesCursor = dshSeq !== null && dshSeq > this.lastDshSeq
+    // Unmapped DSH events emit no protocol event, but their sequence must still be consumed and persisted
+    // (as a cursor marker) so later live events do not trigger repeated full-log rescans.
+    if (drafts.length === 0 && !advancesCursor) return appended
     if (!(await this.fileExists())) {
       lines.push(JSON.stringify({ format: 1, sessionId: this.sessionId }) + '\n')
     }
@@ -91,6 +99,9 @@ export class RelayEventStore {
       lines.push(JSON.stringify({ d: dshSeq, e: event }) + '\n')
     }
     if (dshSeq !== null) this.lastDshSeq = Math.max(this.lastDshSeq, dshSeq)
+    if (drafts.length === 0 && advancesCursor) {
+      lines.push(JSON.stringify({ cursor: dshSeq }) + '\n')
+    }
     await appendFile(this.file, lines.join(''), { encoding: 'utf8', mode: 0o600 })
     try { await chmod(this.file, 0o600) } catch {}
     return appended

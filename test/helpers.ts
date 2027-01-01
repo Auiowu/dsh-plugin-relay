@@ -8,6 +8,7 @@ import type { RelayBackend, SubscribeResult, SubscriptionListener } from '../src
 import { BackendError } from '../src/errors.ts'
 import { DeviceStore } from '../src/store/device-store.ts'
 import { PairingManager } from '../src/pairing.ts'
+import { LocalControlSecret } from '../src/local-control.ts'
 import { ensureTlsCertificate } from '../src/tls.ts'
 import { RelayServer } from '../src/server/http.ts'
 import { normalizeCurrentSettings, normalizeOptions, resolveSettingsPatch } from '../src/settings.ts'
@@ -265,6 +266,7 @@ export interface TestServer {
   backend: FakeBackend
   devices: DeviceStore
   pairing: PairingManager
+  localSecret: LocalControlSecret
   port: number
   dataDir: string
   logger: MemoryLogger
@@ -286,8 +288,10 @@ export async function startTestServer(options: TestServerOptions = {}): Promise<
   await devices.init()
   const tls = await ensureTlsCertificate(dataDir, { extraHosts: ['127.0.0.1'] })
   const pairing = new PairingManager({ ttlSeconds: options.pairingTtlSeconds ?? 120, allowPairing: options.allowPairing ?? true, clock })
+  const localSecret = new LocalControlSecret(path.join(dataDir, 'local-control.secret'), logger)
+  await localSecret.init()
   const server = new RelayServer({
-    backend, devices, pairing,
+    backend, devices, pairing, localSecret,
     tls: { cert: tls.cert, key: tls.key },
     fingerprint: tls.fingerprint,
     bindHost: '127.0.0.1',
@@ -306,7 +310,7 @@ export async function startTestServer(options: TestServerOptions = {}): Promise<
   await server.start()
   const port = server.actualPort()
   return {
-    server, backend, devices, pairing, port, dataDir, logger,
+    server, backend, devices, pairing, localSecret, port, dataDir, logger,
     fingerprint: tls.fingerprint, cert: tls.cert, key: tls.key, clock: clockState,
     async close() { await server.stop() },
     async cleanup() { await server.stop(); await rm(dataDir, { recursive: true, force: true }) },

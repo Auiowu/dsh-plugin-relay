@@ -124,6 +124,52 @@ test('sliding window limiter allows limit attempts then returns Retry-After seco
   assert.equal(limiter.consume('ip').allowed, true)
 })
 
+test('DeviceStore stores only token hashes and fails closed when revocation cannot be persisted', async () => {
+  const { mkdtemp, readFile, rm, mkdir, stat } = await import('node:fs/promises')
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const { DeviceStore } = await import('../src/store/device-store.ts')
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'dsh-relay-devices-'))
+  try {
+    const file = path.join(dir, 'devices.json')
+    const store = new DeviceStore(file)
+    await store.init()
+    const added = await store.addDevice({ name: 'Phone', platform: 'android', appVersion: '0.1.0' })
+    assert.match(added.token, /^dsr1_[A-Za-z0-9_-]{43}$/)
+    assert.match(added.device.id, /^dev_[A-Za-z0-9_-]{12}$/)
+    assert.equal(store.authenticate(added.token)?.id, added.device.id)
+    assert.equal(store.authenticate('dsr1_' + 'A'.repeat(43)), undefined)
+    assert.equal(store.authenticate('not-a-token'), undefined)
+    const raw = await readFile(file, 'utf8')
+    assert.equal(raw.includes(added.token), false)
+    assert.equal(JSON.parse(raw).devices[0].tokenHash, (await import('../src/util.ts')).sha256Hex(added.token))
+    if (process.platform !== 'win32') assert.equal((await stat(file)).mode & 0o777, 0o600)
+
+    // Persisted registry reloads with the same device and hash.
+    const reloaded = new DeviceStore(file)
+    await reloaded.init()
+    assert.equal(reloaded.authenticate(added.token)?.name, 'Phone')
+    assert.equal(reloaded.size(), 1)
+
+    // Break persistence: replace devices.json with a directory so atomic rename must fail.
+    await rm(file)
+    await mkdir(file)
+    await assert.rejects(reloaded.revokeById(added.device.id))
+    assert.equal(reloaded.authenticate(added.token)?.id, added.device.id, 'a failed revocation must keep the device active')
+    assert.equal(reloaded.size(), 1)
+    await assert.rejects(reloaded.revokeAll('test'))
+    assert.equal(reloaded.authenticate(added.token)?.id, added.device.id, 'a failed revokeAll must restore every device')
+    await rm(file, { recursive: true, force: true })
+    const removed = await reloaded.revokeById(added.device.id)
+    assert.equal(removed?.id, added.device.id)
+    assert.equal(reloaded.authenticate(added.token), undefined)
+    const final = JSON.parse(await readFile(file, 'utf8'))
+    assert.equal(final.devices.length, 0)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('loopback helper guard requires loopback peer and loopback Host header', () => {
   assert.equal(isLoopbackRequest({ remoteAddress: '127.0.0.1', hostHeader: '127.0.0.1:48765' }), true)
   assert.equal(isLoopbackRequest({ remoteAddress: '::1', hostHeader: '[::1]:48765' }), true)

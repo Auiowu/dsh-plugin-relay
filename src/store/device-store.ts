@@ -118,7 +118,15 @@ export class DeviceStore {
       if (record === undefined) return undefined
       this.byId.delete(id)
       this.byHash.delete(record.tokenHash)
-      try { await this.persist() } catch (error) { this.logger.error('failed to persist device revocation: ' + (error as Error).name) }
+      try {
+        await this.persist()
+      } catch (error) {
+        // Fail closed: the revocation must be durable before anyone is told it succeeded.
+        this.byId.set(id, record)
+        this.byHash.set(record.tokenHash, record)
+        this.logger.error('failed to persist device revocation: ' + (error as Error).name)
+        throw error
+      }
       this.logger.info(`device revoked: ${id}`)
       return record
     })
@@ -134,9 +142,19 @@ export class DeviceStore {
     return this.mute.run(async () => {
       const count = this.byId.size
       if (count === 0) return 0
+      const snapshot = [...this.byId.values()]
       this.byId.clear()
       this.byHash.clear()
-      try { await this.persist() } catch (error) { this.logger.error('failed to persist device revocation: ' + (error as Error).name) }
+      try {
+        await this.persist()
+      } catch (error) {
+        for (const record of snapshot) {
+          this.byId.set(record.id, record)
+          this.byHash.set(record.tokenHash, record)
+        }
+        this.logger.error('failed to persist device revocation: ' + (error as Error).name)
+        throw error
+      }
       this.logger.info(`all devices revoked (${reason}, count=${count})`)
       return count
     })

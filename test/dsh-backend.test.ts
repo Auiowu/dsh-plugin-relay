@@ -65,6 +65,9 @@ class FakeDsh {
   readonly prompts: { requestId: string; sessionId: string; mode: string; content: { type: string; text: string }[] }[] = []
   readonly cancels: string[] = []
   readonly resolveCalls: string[] = []
+  readSessionCalls = 0
+  onPrompt?: (request: { requestId: string; sessionId: string }, index: number) => void | Promise<void>
+  rejectPrompt: unknown = undefined
   readonly catalog: DshModelCatalog
   defaultSelection: DshModelSelection = { provider: 'prov', model: 'm-alpha', reasoningEffort: 'medium' }
   readonly services: DshServices
@@ -96,6 +99,8 @@ class FakeDsh {
       prompt: async (request: { requestId: string; sessionId: string; mode: 'queue' | 'steer'; content: { type: 'text'; text: string }[] }, _signal: AbortSignal) => {
         if (!self.sessions.has(request.sessionId)) notFound()
         self.prompts.push({ requestId: request.requestId, sessionId: request.sessionId, mode: request.mode, content: structuredClone(request.content) })
+        if (self.rejectPrompt !== undefined) throw self.rejectPrompt
+        if (self.onPrompt !== undefined) await self.onPrompt({ requestId: request.requestId, sessionId: request.sessionId }, self.prompts.length - 1)
         return { accepted: true as const }
       },
       cancel: (request: { sessionId: string }) => {
@@ -117,6 +122,7 @@ class FakeDsh {
       sessionController: controller,
       sessionQuery: {
         readSession: async (sessionId: string) => {
+          self.readSessionCalls += 1
           const s = self.sessions.get(sessionId)
           if (s === undefined) notFound()
           return { events: s!.events.map(e => structuredClone(e)) }
@@ -524,6 +530,175 @@ test('fake DSH: stream deltas align with the durable assistant messageId and ign
     assert.equal(events.some(e => e.type === 'session' && (e as any).title === 'After unsubscribe'), false)
     assert.equal(deleted.length, 0)
     backend.dispose()
+  })
+})
+
+test('race: native user/message emitted before prompt resolves never duplicates the synthetic message and 202 matches the stream', async () => {
+  await withDir(async (dir) => {
+    const dsh = new FakeDsh()
+    for (const id of ['ses_fast', 'ses_slow']) {
+      dsh.addSession({ id, createdAt: 1000, updatedAt: 2000, state: { running: false, active: false }, selection: { provider: 'prov', model: 'm-alpha', reasoningEffort: 'medium' } })
+    }
+    const { backend } = await makeBackend(dir, dsh)
+    for (const variant of ['ses_fast', 'ses_slow'] as const) {
+      const clientMessageId = 'c-race-' + variant
+      let nativeId = ''
+      dsh.onPrompt = async (request, index) => {
+        nativeId = 'dsh_native_' + variant + '_' + String(index)
+        // DSH pushes/logs its native user/message (rpcId = requestId) BEFORE prompt() resolves.
+        dsh.push(request.sessionId, dshEvent('user/message', { id: nativeId, role: 'user', content: [{ type: 'text', text: 'race text' }], source: { kind: 'user', rpcId: request.requestId } }, 4000 + index))
+        if (variant === 'ses_slow') await new Promise((resolve) => setTimeout(resolve, 25))
+      }
+      const accepted = await backend.sendMessage(variant, clientMessageId, 'race text')
+      await new Promise((resolve) => setTimeout(resolve, 40))
+      const page = await backend.getSessionEvents(variant, { afterSeq: 0, limit: 200 })
+      const matching = page.events.filter((event): event is MessageEvent => event.type === 'message' && event.role === 'user' && event.clientMessageId === clientMessageId)
+      assert.equal(matching.length, 1, variant + ' must have exactly one user message')
+      assert.equal(matching[0]!.messageId, 'u_' + clientMessageId)
+      assert.equal(matching[0]!.messageId, accepted.messageId)
+      assert.equal(matching[0]!.seq, accepted.seq)
+      assert.equal(accepted.messageId === nativeId, false, 'the synthesized identity is the one reported in 202')
+      assert.deepEqual(page.events.map(event => event.seq), page.events.map((_, i) => i + 1))
+      assert.equal(page.events.at(-1)!.seq, page.latestSeq)
+      // Retrying the same clientMessageId returns the same body and never prompts again.
+      const promptsBefore = dsh.prompts.length
+      const retry = await backend.sendMessage(variant, clientMessageId, 'race text')
+      assert.deepEqual(retry, accepted)
+      assert.equal(dsh.prompts.length, promptsBefore)
+      assert.equal(dsh.prompts.filter(p => p.sessionId === variant).length, 1)
+    }
+    // The native DSH events were consumed by the cursor even though they were skipped.
+    dsh.onPrompt = undefined
+    const live: SessionEvent[] = []
+    const subscription = await backend.subscribe('ses_fast', undefined, { onEvent: (event) => { live.push(event) }, onDelta() {}, onDeleted() {} }, 500)
+    assert.equal(subscription.kind, 'subscribed')
+    const before = dsh.readSessionCalls
+    dsh.push('ses_fast', dshEvent('turn/start', { turn: 9 }, 5000))
+    await waitFor(() => live.some(event => event.type === 'turn' && event.turnId === 'turn_9'), 'later live event')
+    assert.equal(dsh.readSessionCalls, before, 'a skipped native message must not leave a cursor gap that forces a full rescan')
+    if (subscription.kind === 'subscribed') subscription.unsubscribe()
+    backend.dispose()
+  })
+})
+
+test('prompt rejection clears the in-flight reservation; a native message that arrives later is reused by a successful retry', async () => {
+  await withDir(async (dir) => {
+    const dsh = new FakeDsh()
+    dsh.addSession({ id: 'ses_01', createdAt: 1000, updatedAt: 2000 })
+    const { backend } = await makeBackend(dir, dsh)
+    await backend.getSnapshot('ses_01', 10)
+    const clientMessageId = 'c-reject-1234'
+    dsh.rejectPrompt = { code: 'session/agent-busy' }
+    await assert.rejects(backend.sendMessage('ses_01', clientMessageId, 'try one'), (error: unknown) => error instanceof BackendError && error.code === 'conflict')
+    assert.equal(dsh.prompts.length, 1)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    let page = await backend.getSessionEvents('ses_01', { afterSeq: 0, limit: 200 })
+    assert.equal(page.events.some(event => event.type === 'message' && event.role === 'user' && event.clientMessageId === clientMessageId), false)
+
+    // Reservation was released: a native user/message with the same rpcId now imports normally.
+    dsh.push('ses_01', dshEvent('user/message', { id: 'dsh_native_recovered', role: 'user', content: [{ type: 'text', text: 'try two' }], source: { kind: 'user', rpcId: clientMessageId } }, 6000))
+    const native = await waitFor(async () => {
+      const current = await backend.getSessionEvents('ses_01', { afterSeq: 0, limit: 200 })
+      return current.events.find((event): event is MessageEvent => event.type === 'message' && event.role === 'user' && event.clientMessageId === clientMessageId)
+    }, 'native message after rejection')
+    assert.equal(native.messageId, 'dsh_native_recovered')
+
+    // A successful retry reuses the existing native event identity instead of synthesizing a duplicate.
+    dsh.rejectPrompt = undefined
+    const accepted = await backend.sendMessage('ses_01', clientMessageId, 'try two')
+    assert.equal(accepted.messageId, 'dsh_native_recovered')
+    assert.equal(accepted.seq, native.seq)
+    assert.equal(dsh.prompts.length, 2)
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    page = await backend.getSessionEvents('ses_01', { afterSeq: 0, limit: 200 })
+    const matching = page.events.filter(event => event.type === 'message' && event.role === 'user' && event.clientMessageId === clientMessageId)
+    assert.equal(matching.length, 1)
+    assert.equal((matching[0] as MessageEvent).seq, accepted.seq)
+    backend.dispose()
+  })
+})
+
+test('concurrent first requests with the same clientMessageId prompt once and share one accepted result', async () => {
+  await withDir(async (dir) => {
+    const dsh = new FakeDsh()
+    dsh.addSession({ id: 'ses_01', createdAt: 1000, updatedAt: 2000 })
+    const { backend } = await makeBackend(dir, dsh)
+    await backend.getSnapshot('ses_01', 10)
+    dsh.onPrompt = async () => { await new Promise((resolve) => setTimeout(resolve, 20)) }
+    const clientMessageId = 'c-concurrent-1'
+    const [a, b] = await Promise.all([
+      backend.sendMessage('ses_01', clientMessageId, 'only once'),
+      backend.sendMessage('ses_01', clientMessageId, 'only once'),
+    ])
+    assert.deepEqual(a, b)
+    assert.equal(dsh.prompts.length, 1)
+    const page = await backend.getSessionEvents('ses_01', { afterSeq: 0, limit: 200 })
+    assert.equal(page.events.filter(event => event.type === 'message' && event.role === 'user' && event.clientMessageId === clientMessageId).length, 1)
+    await assert.rejects(backend.sendMessage('ses_01', clientMessageId, 'different'), (error: unknown) => error instanceof BackendError && error.code === 'conflict')
+    backend.dispose()
+  })
+})
+
+test('unmapped DSH events advance the persisted cursor and never cause repeated full-log rescans', async () => {
+  await withDir(async (dir) => {
+    const dsh = new FakeDsh()
+    dsh.addSession({
+      id: 'ses_01', createdAt: 1000, updatedAt: 2000, state: { running: true, active: true },
+      events: [
+        dshEvent('turn/start', { turn: 1 }, 1100),
+        dshEvent('request/header', { header: {}, reason: 'initial' }, 1101),
+        dshEvent('step/start', { turn: 1, step: 1 }, 1102),
+        dshEvent('assistant/attempt', { turn: 1, step: 1, stream: [] }, 1103),
+      ],
+    })
+    const first = await makeBackend(dir, dsh)
+    const snapshot = await first.backend.getSnapshot('ses_01', 100)
+    assert.deepEqual(snapshot.events.map(event => event.seq), [1, 2])
+    assert.equal(snapshot.latestSeq, 2)
+    assert.ok(dsh.readSessionCalls >= 1)
+
+    // Use a live subscription (no polling) so readLog call counts only reflect event ingestion.
+    const live: SessionEvent[] = []
+    const subscription = await first.backend.subscribe('ses_01', undefined, { onEvent: (event) => { live.push(event) }, onDelta() {}, onDeleted() {} }, 500)
+    assert.equal(subscription.kind, 'subscribed')
+    const baselineReads = dsh.readSessionCalls
+
+    // Trailing unmapped live events must only append a cursor marker, never trigger readSession().
+    dsh.push('ses_01', dshEvent('step/end', { turn: 1, step: 1 }, 1200))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    dsh.push('ses_01', dshEvent('request/context', { provider: 'prov', model: 'm-alpha' }, 1201))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    assert.equal(dsh.readSessionCalls, baselineReads, 'unmapped live events must not rescan the DSH log')
+    assert.equal(live.length, 0)
+
+    // A mapped event directly after the consumed unknown ones imports without a rescan too.
+    dsh.push('ses_01', dshEvent('turn/end', { turn: 1, reason: { kind: 'completed' } }, 1300))
+    const ended = await waitFor(() => live.find((event): event is Extract<SessionEvent, { type: 'turn' }> => event.type === 'turn' && event.status === 'completed'), 'turn completed event')
+    assert.equal(ended.seq, 3)
+    await waitFor(() => live.some(event => event.type === 'session' && event.seq === 4), 'idle session event')
+    assert.equal(dsh.readSessionCalls, baselineReads, 'mapped event after unknown events must not rescan either')
+    assert.deepEqual(live.map(event => event.seq), [3, 4])
+    if (subscription.kind === 'subscribed') subscription.unsubscribe()
+    const page = await first.backend.getSessionEvents('ses_01', { afterSeq: 0, limit: 100 })
+    assert.equal(page.latestSeq, 4)
+    dsh.setState('ses_01', { running: false })
+    await waitFor(async () => (await first.backend.getSnapshot('ses_01', 10)).session.status === 'idle', 'idle status before restart')
+    const beforeRestart = await first.backend.getSnapshot('ses_01', 100)
+    const readsBeforeRestart = dsh.readSessionCalls
+    first.backend.dispose()
+    await waitFor(() => dsh.observerCount('ses_01') === 0, 'first observers closed')
+
+    // Restart: the persisted cursor covers the trailing unmapped events; the opening snapshot reads the
+    // DSH log at most for hub startup + its freshness sync (constant, independent of unknown event count).
+    const second = await makeBackend(dir, dsh)
+    const afterRestart = await second.backend.getSnapshot('ses_01', 100)
+    assert.deepEqual(afterRestart.events, beforeRestart.events)
+    assert.equal(afterRestart.latestSeq, beforeRestart.latestSeq)
+    const restartReads = dsh.readSessionCalls - readsBeforeRestart
+    assert.ok(restartReads >= 1 && restartReads <= 2, 'restart must read the DSH log a constant number of times, got ' + String(restartReads))
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    assert.equal(dsh.readSessionCalls - readsBeforeRestart, restartReads)
+    second.backend.dispose()
   })
 })
 

@@ -137,10 +137,10 @@ export function parseClientFrame(value: unknown): FrameParse {
       }
       if (value.client !== undefined) {
         if (!isPlainObject(value.client)) return { ok: false, errorCode: 'invalid_request', message: '"client" must be an object.', requestType: 'hello', closeCode: 1008 }
-        if (value.client.name !== undefined && (typeof value.client.name !== 'string' || value.client.name.length < 1 || value.client.name.length > 64)) {
+        if (value.client.name !== undefined && (typeof value.client.name !== 'string' || codePointLength(value.client.name) < 1 || codePointLength(value.client.name) > 64)) {
           return { ok: false, errorCode: 'invalid_request', message: '"client.name" is invalid.', requestType: 'hello', closeCode: 1008 }
         }
-        if (value.client.version !== undefined && (typeof value.client.version !== 'string' || value.client.version.length < 1 || value.client.version.length > 32)) {
+        if (value.client.version !== undefined && (typeof value.client.version !== 'string' || codePointLength(value.client.version) < 1 || codePointLength(value.client.version) > 32)) {
           return { ok: false, errorCode: 'invalid_request', message: '"client.version" is invalid.', requestType: 'hello', closeCode: 1008 }
         }
       }
@@ -154,7 +154,7 @@ export function parseClientFrame(value: unknown): FrameParse {
       return { ok: true, frame }
     }
     case 'subscribe': {
-      if (typeof value.sessionId !== 'string' || value.sessionId.length < 1 || value.sessionId.length > 128) {
+      if (typeof value.sessionId !== 'string' || codePointLength(value.sessionId) < 1 || codePointLength(value.sessionId) > 128) {
         return { ok: false, errorCode: 'invalid_request', message: '"sessionId" is invalid.', requestType: 'subscribe' }
       }
       const frame: ClientFrame = { type: 'subscribe', sessionId: value.sessionId }
@@ -167,13 +167,13 @@ export function parseClientFrame(value: unknown): FrameParse {
       return { ok: true, frame }
     }
     case 'unsubscribe': {
-      if (typeof value.sessionId !== 'string' || value.sessionId.length < 1 || value.sessionId.length > 128) {
+      if (typeof value.sessionId !== 'string' || codePointLength(value.sessionId) < 1 || codePointLength(value.sessionId) > 128) {
         return { ok: false, errorCode: 'invalid_request', message: '"sessionId" is invalid.', requestType: 'unsubscribe' }
       }
       return { ok: true, frame: { type: 'unsubscribe', sessionId: value.sessionId } }
     }
     case 'ping': {
-      if (value.id !== undefined && (typeof value.id !== 'string' || value.id.length < 1 || value.id.length > 64)) {
+      if (value.id !== undefined && (typeof value.id !== 'string' || codePointLength(value.id) < 1 || codePointLength(value.id) > 64)) {
         return { ok: false, errorCode: 'invalid_request', message: '"id" is invalid.', requestType: 'ping' }
       }
       const frame: ClientFrame = { type: 'ping' }

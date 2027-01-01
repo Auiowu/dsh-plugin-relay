@@ -2,7 +2,7 @@ import path from 'node:path'
 import { BackendError } from '../errors.ts'
 import type { SubscribeResult, SubscriptionListener } from '../backend.ts'
 import type {
-  CancelResponse, Capabilities, EventsPage, MessageAccepted, ModelOption, ModelsOptions, OptionsResponse,
+  CancelResponse, Capabilities, EventsPage, MessageAccepted, MessageEvent, ModelOption, ModelsOptions, OptionsResponse,
   SessionSettings, SessionSummary, SettingsPatch, SettingsResponse, SnapshotResponse, Workspace,
 } from '../protocol.ts'
 import { normalizeOptions, normalizeCurrentSettings, resolveSettingsPatch, type ModelRoute } from '../settings.ts'
@@ -568,34 +568,46 @@ export class DshBackend {
   private async acceptMessage(sessionId: string, clientMessageId: string, text: string): Promise<MessageAccepted> {
     const { hub } = await this.openSession(sessionId)
     if (hub.hasBlockingPendingInput()) throw new BackendError('conflict', 'The session is waiting for an action on the desktop.')
-    const { signal, done } = withTimeout(10_000)
+    // Reserve BEFORE prompt: DSH may push/log its native user/message (source.rpcId = requestId) before prompt()
+    // resolves. The mapper skips a native message whose rpcId is reserved, so only our single synthetic event remains.
+    hub.reserveClientMessageId(clientMessageId)
     let accepted = false
+    let promptFailure: BackendError | undefined
+    const { signal, done } = withTimeout(10_000)
     try {
       const receipt = await this.services.sessionController.prompt({
         requestId: clientMessageId, sessionId, mode: 'queue', content: [{ type: 'text', text }],
       }, signal)
       accepted = receipt?.accepted === true
     } catch (error) {
-      if (error instanceof BackendError) throw error
       const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined
-      if (isNotFoundError(error) || code === 'session/not-found') throw new BackendError('not_found', 'Session does not exist.')
-      this.logger.warn('relay: prompt rejected: ' + errorName(error))
-      throw new BackendError('conflict', 'The session did not accept the message.')
+      if (isNotFoundError(error) || code === 'session/not-found') promptFailure = new BackendError('not_found', 'Session does not exist.')
+      else {
+        this.logger.warn('relay: prompt rejected: ' + errorName(error))
+        promptFailure = new BackendError('conflict', 'The session did not accept the message.')
+      }
     } finally {
       done()
     }
-    if (!accepted) throw new BackendError('conflict', 'The session did not accept the message.')
-    const messageId = 'u_' + clientMessageId
-    let message
+    if (promptFailure !== undefined) {
+      hub.releaseClientMessageId(clientMessageId)
+      throw promptFailure
+    }
+    if (!accepted) {
+      hub.releaseClientMessageId(clientMessageId)
+      throw new BackendError('conflict', 'The session did not accept the message.')
+    }
+    let message: MessageEvent
     try {
-      message = await hub.appendSyntheticUserMessage({ messageId, content: text, clientMessageId })
+      message = await hub.appendSyntheticUserMessage({ messageId: 'u_' + clientMessageId, content: text, clientMessageId })
     } catch (error) {
+      hub.releaseClientMessageId(clientMessageId)
       if (error instanceof BackendError) throw error
       this.logger.error('relay: failed to record accepted message: ' + errorName(error))
       throw new BackendError('internal', 'Failed to record the accepted message.')
     }
-    await this.idempotency.remember({ sessionId, clientMessageId, text, messageId, seq: message.seq, createdAt: this.now() })
-    return { accepted: true, sessionId, clientMessageId, messageId, seq: message.seq }
+    await this.idempotency.remember({ sessionId, clientMessageId, text, messageId: message.messageId, seq: message.seq, createdAt: this.now() })
+    return { accepted: true, sessionId, clientMessageId, messageId: message.messageId, seq: message.seq }
   }
 
   async cancelSession(sessionId: string): Promise<CancelResponse> {

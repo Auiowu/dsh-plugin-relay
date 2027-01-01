@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { BackendError } from '../src/errors.ts'
+import { LocalControlSecret, LOCAL_TOKEN_HEADER } from '../src/local-control.ts'
+import { isLoopbackRequest } from '../src/server/http.ts'
 import { loadContract } from './contract.ts'
 import {
   FakeBackend, defaultOptions, httpsRequest, pairClient, startTestServer,
@@ -43,6 +46,10 @@ function seedSessions(): FakeSessionOptions[] {
 async function withServer(options: TestServerOptions, fn: (server: TestServer) => Promise<void>): Promise<void> {
   const server = await startTestServer(options)
   try { await fn(server) } finally { await server.cleanup() }
+}
+
+function localReq(server: TestServer, method: string, requestPath: string, headers: Record<string, string> = {}) {
+  return httpsRequest(server.port, method, requestPath, { headers: { 'X-DSH-Relay-Local-Token': server.localSecret.secret, ...headers } })
 }
 
 function assertValid(kind: 'rest' | 'ws', def: string, value: unknown): void {
@@ -152,7 +159,7 @@ test('protected endpoints authenticate before routing and report 405 with Allow'
 
 test('pairing flow issues a device token once and consumes the code; local helpers manage devices', async () => {
   await withServer({ sessions: seedSessions() }, async (server) => {
-    const local = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const local = await localReq(server, 'GET', '/v1/local/pairing')
     assert.equal(local.status, 200, local.text)
     assert.equal(local.headers['cache-control'], 'no-store')
     assert.ok(local.json.pairingUri.startsWith('dshrelay://pair?'))
@@ -194,9 +201,10 @@ test('pairing flow issues a device token once and consumes the code; local helpe
     assert.deepEqual(reused.json, wrong.json)
 
     // Every loopback pairing request rotates the single active code.
-    const first = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const first = await localReq(server, 'GET', '/v1/local/pairing')
+    assert.equal(first.status, 200, first.text + ' | logs: ' + server.logger.text())
     const firstCode = /[?&]code=([^&]+)/.exec(first.json.pairingUri)![1]!
-    const second = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const second = await localReq(server, 'GET', '/v1/local/pairing')
     const secondCode = /[?&]code=([^&]+)/.exec(second.json.pairingUri)![1]!
     assert.notEqual(firstCode, secondCode)
     const stale = await httpsRequest(server.port, 'POST', '/v1/pair', {
@@ -211,27 +219,27 @@ test('pairing flow issues a device token once and consumes the code; local helpe
     assert.equal(fresh.status, 200, fresh.text)
 
     const auth = { Authorization: 'Bearer ' + token }
-    const devices = await httpsRequest(server.port, 'GET', '/v1/local/devices')
+    const devices = await localReq(server, 'GET', '/v1/local/devices')
     assert.equal(devices.status, 200)
     assert.equal(devices.json.items.length, 2)
     assert.equal(JSON.stringify(devices.json).includes('tokenHash'), false)
     assert.equal(JSON.stringify(devices.json).includes(token), false)
 
     // Local helper Host header must be a loopback name.
-    const badHost = await httpsRequest(server.port, 'GET', '/v1/local/devices', { headers: { Host: 'evil.example' } })
+    const badHost = await localReq(server, 'GET', '/v1/local/devices', { Host: 'evil.example' })
     assertError(badHost, 403, 'forbidden')
-    const localhostHost = await httpsRequest(server.port, 'GET', '/v1/local/devices', { headers: { Host: 'localhost:' + server.port } })
+    const localhostHost = await localReq(server, 'GET', '/v1/local/devices', { Host: 'localhost:' + server.port })
     assert.equal(localhostHost.status, 200)
-    const noVersion = await httpsRequest(server.port, 'GET', '/v1/local/devices', { protocolHeader: null })
+    const noVersion = await httpsRequest(server.port, 'GET', '/v1/local/devices', { protocolHeader: null, headers: { 'X-DSH-Relay-Local-Token': server.localSecret.secret } })
     assertError(noVersion, 426, 'version_unsupported')
 
     const firstDeviceId = pair.json.device.id as string
-    const revoke = await httpsRequest(server.port, 'DELETE', '/v1/local/devices/' + firstDeviceId)
+    const revoke = await localReq(server, 'DELETE', '/v1/local/devices/' + firstDeviceId)
     assert.equal(revoke.status, 204)
     assert.equal(revoke.text, '')
     const afterRevoke = await httpsRequest(server.port, 'GET', '/v1/me', { headers: auth })
     assertError(afterRevoke, 401, 'unauthorized')
-    const revokeMissing = await httpsRequest(server.port, 'DELETE', '/v1/local/devices/dev_missing')
+    const revokeMissing = await localReq(server, 'DELETE', '/v1/local/devices/dev_missing')
     assertError(revokeMissing, 404, 'not_found')
 
     const deviceId = fresh.json.device.id as string
@@ -250,7 +258,7 @@ test('pairing flow issues a device token once and consumes the code; local helpe
     assertError(unpairBody, 401, 'unauthorized') // auth was already revoked; test on a fresh token below
 
     server.clock.now += 61_000
-    const third = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const third = await localReq(server, 'GET', '/v1/local/pairing')
     const thirdCode = /[?&]code=([^&]+)/.exec(third.json.pairingUri)![1]!
     const pair3 = await httpsRequest(server.port, 'POST', '/v1/pair', {
       headers: { 'Content-Type': 'application/json' },
@@ -260,9 +268,9 @@ test('pairing flow issues a device token once and consumes the code; local helpe
     const bodyOnUnpair = await httpsRequest(server.port, 'POST', '/v1/unpair', { headers: { Authorization: 'Bearer ' + pair3.json.token, 'Content-Type': 'application/json' }, body: '{}' })
     assertError(bodyOnUnpair, 400, 'invalid_request')
 
-    const del = await httpsRequest(server.port, 'DELETE', '/v1/local/pairing')
+    const del = await localReq(server, 'DELETE', '/v1/local/pairing')
     assert.equal(del.status, 204)
-    const rotateAfterDelete = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const rotateAfterDelete = await localReq(server, 'GET', '/v1/local/pairing')
     assert.equal(rotateAfterDelete.status, 200)
   })
 })
@@ -277,7 +285,7 @@ test('pairing enforces schema, IP rate limit, failure invalidation and TTL with 
       })
       assertError(invalid, 400, 'invalid_request')
     }
-    const local = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const local = await localReq(server, 'GET', '/v1/local/pairing')
     const code = /[?&]code=([^&]+)/.exec(local.json.pairingUri)![1]!
     let failureBody: unknown
     for (let i = 0; i < 5; i += 1) {
@@ -308,7 +316,7 @@ test('pairing enforces schema, IP rate limit, failure invalidation and TTL with 
     assert.deepEqual(invalidated.json, failureBody)
 
     // TTL expiry behaves identically.
-    const next = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const next = await localReq(server, 'GET', '/v1/local/pairing')
     assert.equal(next.status, 200, next.text)
     const nextCode = /[?&]code=([^&]+)/.exec(next.json.pairingUri)![1]!
     server.clock.now += 121_000
@@ -330,7 +338,7 @@ test('pairing enforces schema, IP rate limit, failure invalidation and TTL with 
 
     // Fresh clock window: request a new code and pair successfully.
     server.clock.now += 61_000
-    const third = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const third = await localReq(server, 'GET', '/v1/local/pairing')
     const thirdCode = /[?&]code=([^&]+)/.exec(third.json.pairingUri)![1]!
     const ok = await httpsRequest(server.port, 'POST', '/v1/pair', {
       headers: { 'Content-Type': 'application/json' },
@@ -342,11 +350,11 @@ test('pairing enforces schema, IP rate limit, failure invalidation and TTL with 
 
 test('loopback helpers can be disabled by configuration', async () => {
   await withServer({ sessions: seedSessions(), localControl: false }, async (server) => {
-    const res = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const res = await localReq(server, 'GET', '/v1/local/pairing')
     assertError(res, 404, 'not_found')
   })
   await withServer({ sessions: seedSessions(), allowPairing: false }, async (server) => {
-    const res = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const res = await localReq(server, 'GET', '/v1/local/pairing')
     assertError(res, 403, 'forbidden')
     const info = await httpsRequest(server.port, 'GET', '/v1/info')
     assert.equal(info.json.pairingEnabled, false)
@@ -668,7 +676,7 @@ test('per-device rate limit returns 429 with Retry-After and recovers after the 
 
 test('sensitive pairing material, tokens and keys never reach logs, pairing.json or devices.json in plaintext', async () => {
   await withServer({ sessions: seedSessions() }, async (server) => {
-    const local = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const local = await localReq(server, 'GET', '/v1/local/pairing')
     const uri = local.json.pairingUri as string
     const code = /[?&]code=([^&]+)/.exec(uri)![1]!
     const pair = await httpsRequest(server.port, 'POST', '/v1/pair', {
@@ -686,12 +694,23 @@ test('sensitive pairing material, tokens and keys never reach logs, pairing.json
     assert.equal(failed.status, 403)
     assert.equal(failed.text.includes('Q'.repeat(43)), false)
 
+    const localControl = server.localSecret.secret
+    assert.match(localControl, /^[A-Za-z0-9_-]{43}$/)
+    assert.notEqual(localControl, code)
     const logs = server.logger.text()
-    for (const secret of [code, token, uri, 'dshrelay://', 'PRIVATE KEY', 'Authorization', 'Bearer ']) {
+    for (const secret of [code, token, uri, localControl, 'dshrelay://', 'PRIVATE KEY', 'Authorization', 'Bearer ']) {
       assert.equal(logs.includes(secret), false, 'log leaked ' + secret)
     }
     const pairingFile = await readFile(path.join(server.dataDir, 'pairing.json'), 'utf8')
-    for (const secret of [code, token, 'dshrelay://', 'PRIVATE KEY']) assert.equal(pairingFile.includes(secret), false, 'pairing.json leaked ' + secret)
+    for (const secret of [code, token, localControl, 'dshrelay://', 'PRIVATE KEY']) assert.equal(pairingFile.includes(secret), false, 'pairing.json leaked ' + secret)
+    const localSecretFile = await readFile(path.join(server.dataDir, 'local-control.secret'), 'utf8')
+    assert.equal(localSecretFile.trim(), localControl)
+    if (process.platform !== 'win32') assert.equal((await stat(path.join(server.dataDir, 'local-control.secret'))).mode & 0o777, 0o600)
+    for (const response of [await localReq(server, 'GET', '/v1/local/devices'), await httpsRequest(server.port, 'GET', '/v1/info'), await httpsRequest(server.port, 'GET', '/v1/me', { headers: { Authorization: 'Bearer ' + token } })]) {
+      assert.equal(response.text.includes(localControl), false, 'response leaked local control secret')
+    }
+    const meAfter = await httpsRequest(server.port, 'GET', '/v1/me', { headers: { Authorization: 'Bearer ' + token } })
+    assert.equal(meAfter.text.includes(localControl), false)
     const pairingMeta = JSON.parse(pairingFile)
     assert.equal(pairingMeta.fingerprint, server.fingerprint)
     assert.equal(pairingMeta.port, server.port)
@@ -731,6 +750,117 @@ test('unexpected backend failures return a generic internal error without stack 
     assert.equal(res.text.includes('C:/private'), false)
     assert.equal(server.logger.text().includes(token), false)
     void original
+  })
+})
+
+
+test('local control secret protects every /v1/local helper (missing/wrong token, loopback only, disable switch)', async () => {
+  await withServer({ sessions: seedSessions() }, async (server) => {
+    const headers = { 'X-DSH-Relay-Local-Token': server.localSecret.secret }
+    // Missing and wrong tokens are rejected with 403 before anything is generated or listed.
+    for (const candidate of [undefined, 'A'.repeat(43), server.localSecret.secret.slice(0, 42), server.localSecret.secret + 'x']) {
+      const res = await httpsRequest(server.port, 'GET', '/v1/local/pairing', candidate === undefined ? {} : { headers: { [LOCAL_TOKEN_HEADER]: candidate } })
+      assertError(res, 403, 'forbidden')
+      assert.equal(res.text.includes(server.localSecret.secret), false)
+      assert.equal(server.pairing.active, false, 'no pairing code may be generated without the local token')
+    }
+    for (const request of [
+      { method: 'POST', path: '/v1/local/pairing' },
+      { method: 'DELETE', path: '/v1/local/pairing' },
+      { method: 'GET', path: '/v1/local/devices' },
+      { method: 'DELETE', path: '/v1/local/devices/dev_x' },
+    ]) {
+      const denied = await httpsRequest(server.port, request.method, request.path)
+      assertError(denied, 403, 'forbidden')
+    }
+    // A non-loopback peer is rejected even when it presents the correct token and a loopback Host header.
+    assert.equal(isLoopbackRequest({ remoteAddress: '192.168.1.50', hostHeader: '127.0.0.1:48765' }), false)
+    assert.equal(isLoopbackRequest({ remoteAddress: '10.0.0.9', hostHeader: 'localhost:' + server.port }), false)
+
+    // Correct token over loopback works for pairing, device listing and revocation.
+    const pairing = await httpsRequest(server.port, 'GET', '/v1/local/pairing', { headers })
+    assert.equal(pairing.status, 200, pairing.text)
+    assert.ok(pairing.json.pairingUri.startsWith('dshrelay://pair?'))
+    assert.equal(pairing.text.includes(server.localSecret.secret), false)
+    const code = /[?&]code=([^&]+)/.exec(pairing.json.pairingUri)![1]!
+    const pair = await httpsRequest(server.port, 'POST', '/v1/pair', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, device: { name: 'Local Phone', platform: 'android' } }) })
+    assert.equal(pair.status, 200, pair.text)
+    const devices = await httpsRequest(server.port, 'GET', '/v1/local/devices', { headers })
+    assert.equal(devices.status, 200)
+    assert.equal(devices.text.includes(server.localSecret.secret), false)
+    assert.equal(devices.json.items.length, 1)
+    const wrongTokenDelete = await httpsRequest(server.port, 'DELETE', '/v1/local/devices/' + pair.json.device.id)
+    assertError(wrongTokenDelete, 403, 'forbidden')
+    const revoke = await httpsRequest(server.port, 'DELETE', '/v1/local/devices/' + pair.json.device.id, { headers })
+    assert.equal(revoke.status, 204)
+    const me = await httpsRequest(server.port, 'GET', '/v1/me', { headers: { Authorization: 'Bearer ' + pair.json.token } })
+    assertError(me, 401, 'unauthorized')
+    const deletePairing = await httpsRequest(server.port, 'DELETE', '/v1/local/pairing', { headers })
+    assert.equal(deletePairing.status, 204)
+    // Protocol header stays mandatory for local endpoints even with the token.
+    const noVersion = await httpsRequest(server.port, 'GET', '/v1/local/devices', { protocolHeader: null, headers })
+    assertError(noVersion, 426, 'version_unsupported')
+  })
+  await withServer({ sessions: seedSessions(), localControl: false }, async (server) => {
+    // With localControl disabled the helpers are not routed at all, even with the correct token.
+    const res = await httpsRequest(server.port, 'GET', '/v1/local/pairing', { headers: { [LOCAL_TOKEN_HEADER]: server.localSecret.secret } })
+    assertError(res, 404, 'not_found')
+  })
+})
+
+test('local control secret is generated once, persisted, verified in constant time and repaired if malformed', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'dsh-relay-local-secret-'))
+  try {
+    const file = path.join(dir, 'local-control.secret')
+    const first = new LocalControlSecret(file)
+    await first.init()
+    assert.match(first.secret, /^[A-Za-z0-9_-]{43}$/)
+    assert.equal((await readFile(file, 'utf8')).trim(), first.secret)
+    if (process.platform !== 'win32') assert.equal((await stat(file)).mode & 0o777, 0o600)
+    const second = new LocalControlSecret(file)
+    await second.init()
+    assert.equal(second.secret, first.secret)
+    assert.equal(first.verify(first.secret), true)
+    assert.equal(first.verify(undefined), false)
+    assert.equal(first.verify(''), false)
+    assert.equal(first.verify(first.secret.slice(0, 42)), false)
+    assert.equal(first.verify('B'.repeat(43)), false)
+    assert.equal(new LocalControlSecret(file).verify('x'), false) // uninitialised instance accepts nothing
+    await writeFile(file, 'malformed\n')
+    const repaired = new LocalControlSecret(file)
+    await repaired.init()
+    assert.match(repaired.secret, /^[A-Za-z0-9_-]{43}$/)
+    assert.notEqual(repaired.secret, first.secret)
+    assert.equal((await readFile(file, 'utf8')).trim(), repaired.secret)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('unpair and local device revocation fail closed when the device registry cannot be persisted', async () => {
+  await withServer({ sessions: seedSessions() }, async (server) => {
+    const { token, device } = await pairClient(server)
+    const auth = { Authorization: 'Bearer ' + token }
+    const devicesFile = path.join(server.dataDir, 'devices.json')
+    const backup = devicesFile + '.bak'
+    await rename(devicesFile, backup)
+    await mkdir(devicesFile) // rename(tmp, devicesFile) now fails: target is a directory
+    const failed = await httpsRequest(server.port, 'POST', '/v1/unpair', { headers: auth })
+    assertError(failed, 500, 'internal')
+    assert.equal(failed.json.error.message, 'An internal error occurred.')
+    const stillValid = await httpsRequest(server.port, 'GET', '/v1/me', { headers: auth })
+    assert.equal(stillValid.status, 200, 'a failed revocation must not drop the in-memory device')
+    const localFailed = await httpsRequest(server.port, 'DELETE', '/v1/local/devices/' + device.id, { headers: { 'X-DSH-Relay-Local-Token': server.localSecret.secret } })
+    assertError(localFailed, 500, 'internal')
+    assert.equal((await httpsRequest(server.port, 'GET', '/v1/me', { headers: auth })).status, 200)
+    await rm(devicesFile, { recursive: true, force: true })
+    await rename(backup, devicesFile)
+    const retried = await httpsRequest(server.port, 'POST', '/v1/unpair', { headers: auth })
+    assert.equal(retried.status, 204)
+    assertError(await httpsRequest(server.port, 'GET', '/v1/me', { headers: auth }), 401, 'unauthorized')
+    // The persisted file no longer contains the revoked device after the successful retry.
+    const persisted = JSON.parse(await readFile(devicesFile, 'utf8'))
+    assert.equal(persisted.devices.length, 0)
   })
 })
 

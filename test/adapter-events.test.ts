@@ -248,6 +248,47 @@ test('synthetic events (d=null) do not advance the DSH cursor and preserve proto
   })
 })
 
+test('unmapped DSH events and empty drafts advance and persist the cursor marker', async () => {
+  await withTemp(async (dir) => {
+    const file = path.join(dir, 'cursor.jsonl')
+    const store = new RelayEventStore(file, 'ses_cursor')
+    await store.init()
+    assert.equal(store.lastDshSeq, -1)
+    // Unknown event at seq 0 emits nothing but consumes seq 0.
+    assert.deepEqual(mapDshEvent(store.state, dsh('future/unknown', 0, {}), 0), [])
+    const none = await store.appendDrafts([], 0)
+    assert.deepEqual(none, [])
+    assert.equal(store.lastDshSeq, 0)
+    assert.equal(store.events.length, 0)
+    const raw = await readFile(file, 'utf8')
+    assert.deepEqual(JSON.parse(raw.trim().split('\n')[1]!).cursor, 0)
+    // Appending the same cursor again is a no-op (no extra write).
+    await store.appendDrafts([], 0)
+    assert.equal((await readFile(file, 'utf8')).trim().split('\n').length, 2)
+
+    const reloaded = new RelayEventStore(file, 'ses_cursor')
+    await reloaded.init()
+    assert.equal(reloaded.lastDshSeq, 0)
+    assert.equal(reloaded.events.length, 0)
+    assert.deepEqual(await reloaded.appendDrafts([], 1), [])
+    assert.equal(reloaded.lastDshSeq, 1)
+    // A mapped event after consumed unknown events gets protocol seq 1 and dshSeq 2.
+    await appendDsh(reloaded, dsh('turn/start', 2, { turn: 1 }))
+    assert.deepEqual(reloaded.events.map(e => e.seq), [1, 2])
+    assert.equal(reloaded.lastDshSeq, 2)
+    const third = new RelayEventStore(file, 'ses_cursor')
+    await third.init()
+    assert.equal(third.lastDshSeq, 2)
+    assert.deepEqual(third.events, reloaded.events)
+    // Cursor markers after the last mapped event survive a reload too.
+    await third.appendDrafts([], 5)
+    const fourth = new RelayEventStore(file, 'ses_cursor')
+    await fourth.init()
+    assert.equal(fourth.lastDshSeq, 5)
+    assert.deepEqual(fourth.events, reloaded.events)
+  })
+})
+
 test('corrupted relay log is moved aside and rebuilt from scratch', async () => {
   await withTemp(async (dir) => {
     const file = path.join(dir, 'c.jsonl')

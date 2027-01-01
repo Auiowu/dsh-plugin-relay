@@ -12,10 +12,12 @@ export interface MapperState {
   tools: Map<string, { name: string; title: string }>
   /** clientMessageIds of user messages synthesized when the plugin accepted a prompt. */
   ownClientMessageIds: Set<string>
+  /** In-flight prompt reservations (runtime only, never persisted): native user/message with these rpcIds is skipped. */
+  pendingClientMessageIds: Set<string>
 }
 
 export function createMapperState(): MapperState {
-  return { currentTurn: null, lastTurnStatus: null, lastStatus: null, lastPreview: null, tools: new Map(), ownClientMessageIds: new Set() }
+  return { currentTurn: null, lastTurnStatus: null, lastStatus: null, lastPreview: null, tools: new Map(), ownClientMessageIds: new Set(), pendingClientMessageIds: new Set() }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -121,7 +123,7 @@ export function mapDshEvent(state: MapperState, event: DshWireEvent, now: number
       const kind = source.kind
       if (kind !== 'user' && kind !== 'retry') break
       const rpcId = typeof source.rpcId === 'string' ? source.rpcId : undefined
-      if (rpcId !== undefined && state.ownClientMessageIds.has(rpcId)) break
+      if (rpcId !== undefined && (state.ownClientMessageIds.has(rpcId) || state.pendingClientMessageIds.has(rpcId))) break
       const messageId = str(data.id, 128, 'u_' + String(event.seq))
       const content = blocksToText(data.content)
       const draft: SessionEventDraft = { type: 'message', ts, messageId, role: 'user', content, status: 'complete' }

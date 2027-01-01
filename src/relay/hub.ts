@@ -227,22 +227,46 @@ export class SessionHub {
     }
   }
 
-  /** Append a protocol user message at prompt-acceptance time, before DSH logs its own user/message. */
+  /** Mark a clientMessageId as in-flight before calling prompt, so a native user/message cannot be imported twice. */
+  reserveClientMessageId(clientMessageId: string): void {
+    this.store.state.pendingClientMessageIds.add(clientMessageId)
+  }
+
+  /** Drop an in-flight reservation (prompt failed or the synthetic message already landed). */
+  releaseClientMessageId(clientMessageId: string): void {
+    this.store.state.pendingClientMessageIds.delete(clientMessageId)
+  }
+
+  /**
+   * Append a protocol user message at prompt-acceptance time, before DSH logs its own user/message.
+   * If a message for this clientMessageId is already present (e.g. the native event was imported first),
+   * that existing event is reused so exactly one user message exists and 202 matches the event stream.
+   */
   appendSyntheticUserMessage(input: { messageId: string; content: string; clientMessageId: string; ts?: number }): Promise<MessageEvent> {
     return this.mutex.run(async () => {
       if (this.deletedFlag || this.closed) throw new BackendError('not_found', 'Session does not exist.')
-      const ts = input.ts ?? this.host.now()
-      const drafts: SessionEventDraft[] = [{
-        type: 'message', ts, messageId: input.messageId, role: 'user', content: input.content,
-        status: 'complete', clientMessageId: input.clientMessageId,
-      }]
-      const preview = normalizePreview(input.content)
-      if (preview !== this.store.state.lastPreview) {
-        drafts.push({ type: 'session', ts, lastMessagePreview: preview })
+      try {
+        const existing = this.store.events.find((event): event is MessageEvent =>
+          event.type === 'message' && event.role === 'user' && event.clientMessageId === input.clientMessageId)
+        if (existing !== undefined) {
+          this.store.state.ownClientMessageIds.add(input.clientMessageId)
+          return existing
+        }
+        const ts = input.ts ?? this.host.now()
+        const drafts: SessionEventDraft[] = [{
+          type: 'message', ts, messageId: input.messageId, role: 'user', content: input.content,
+          status: 'complete', clientMessageId: input.clientMessageId,
+        }]
+        const preview = normalizePreview(input.content)
+        if (preview !== this.store.state.lastPreview) {
+          drafts.push({ type: 'session', ts, lastMessagePreview: preview })
+        }
+        const appended = await this.store.appendDrafts(drafts, null)
+        this.notifyEvents(appended)
+        return appended[0] as MessageEvent
+      } finally {
+        this.store.state.pendingClientMessageIds.delete(input.clientMessageId)
       }
-      const appended = await this.store.appendDrafts(drafts, null)
-      this.notifyEvents(appended)
-      return appended[0] as MessageEvent
     })
   }
 

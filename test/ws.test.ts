@@ -245,13 +245,13 @@ test('50 unpaired upgrade is rejected after device revocation; unpair closes liv
     await assert.rejects(TestWsClient.connect(server.port, { token }), (error: unknown) => upgradeError(error).status === 401)
 
     // Revoking a device from the local management endpoint behaves the same way.
-    const local = await httpsRequest(server.port, 'GET', '/v1/local/pairing')
+    const local = await httpsRequest(server.port, 'GET', '/v1/local/pairing', { headers: { 'X-DSH-Relay-Local-Token': server.localSecret.secret } })
     const code = /[?&]code=([^&]+)/.exec(local.json.pairingUri)![1]!
     const pair = await httpsRequest(server.port, 'POST', '/v1/pair', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, device: { name: 'Phone 2', platform: 'android' } }) })
     const token2 = pair.json.token as string
     const second = await TestWsClient.connect(server.port, { token: token2 })
     await second.hello()
-    const remove = await httpsRequest(server.port, 'DELETE', '/v1/local/devices/' + pair.json.device.id)
+    const remove = await httpsRequest(server.port, 'DELETE', '/v1/local/devices/' + pair.json.device.id, { headers: { 'X-DSH-Relay-Local-Token': server.localSecret.secret } })
     assert.equal(remove.status, 204)
     assert.equal((await second.waitClose(3000)).code, 4403)
   })

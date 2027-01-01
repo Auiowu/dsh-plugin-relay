@@ -23,6 +23,7 @@ npm pack --dry-run    # 校验发布内容（prepack 会先 build）
 - `src/config.ts` / `src/data-dir.ts` — Schemastery Config 与数据目录解析。
 - `src/tls.ts` — 自签 EC P-256 证书生成/持久化/指纹，SAN 含 localhost、127.0.0.1、::1 与检测到的局域网 IPv4。
 - `src/pairing.ts` — 一次性配对码（32 字节 CSPRNG、加盐哈希、TTL 60–300 默认 120、失败 5 次作废）与 `dshrelay://pair` URI。
+- `src/local-control.ts` — 本地控制口令 `local-control.secret`（32 字节 CSPRNG、base64url 43 字符、首次启动生成并持久化 0600、常量时间校验；不写日志/响应）。
 - `src/store/device-store.ts` — `devices.json`（仅 SHA-256(token) 与设备元数据，原子写，0600）。
 - `src/store/idempotency-store.ts` — `idempotency.json`，`(sessionId, clientMessageId)` 去重 7 天。
 - `src/server/http.ts` — node:https + ws 服务器：版本头/鉴权/路由/限流/错误模型/loopback-only `/v1/local/*` 辅助接口。
@@ -36,7 +37,7 @@ npm pack --dry-run    # 校验发布内容（prepack 会先 build）
 ## 3. 协议 seq、事件映射与幂等
 
 - DSH 的 Session event seq 从 **0** 开始（`seq = log.length`），且存在大量不映射协议事件的事件。插件为每个会话维护自己的**持久 relay 事件日志**（`<dataDir>/events/<sha256(sessionId).slice(0,32)>.jsonl`，每行 `{d, e}`：`d` 为 DSH seq 或 `null`（合成事件），`e` 为协议事件）。协议 `seq` 是该日志内从 1 开始的连续位置，跨重启稳定，可回放，键为 `(sessionId, clientMessageId)` 的用户消息在受理时合成并分配 seq。
-- 导入游标是已消费的最大 DSH seq；未知/未映射的 DSH 事件类型**消费其 seq 但不产生协议事件**，不会造成协议 seq 空洞。损坏的 relay 日志会被移开并由 DSH 日志重建。
+- 导入游标是已消费的最大 DSH seq；未知/未映射的 DSH 事件类型**消费其 seq 但不产生协议事件**，不会造成协议 seq 空洞。即使某事件映射不出协议事件，游标也会前进并以 `{"cursor":N}` 标记持久化到 relay JSONL，随后 live 未知事件不再触发 `readSession` 全量重扫；重启后按已持久游标继续。损坏的 relay 日志会被移开并由 DSH 日志重建。
 - 映射规则（`src/relay/mapper.ts`）：
   - `user/message`：仅 `source.kind` 为 `user`/`retry` 的人类输入；带合法 `source.rpcId` 时作为 `clientMessageId`。若该 `rpcId` 对应插件已合成的用户消息则跳过（按 `source.rpcId` 去重）。
   - `assistant/message` → 协议 `message`（`role=assistant`）；`interrupted: true` → `status=cancelled`；`modelId` 取 `message.source.model`。协议 `messageId = "a_<turn>_<step>"`（确定性，与流式 delta 的 `messageId` 相同；DSH 的 `message.id` 到 commit 才生成，不能用于流式对齐）。若同一 `(turn, step)` 不唯一（当前 DSH 语义下未见），以持久日志为准。
@@ -44,7 +45,7 @@ npm pack --dry-run    # 校验发布内容（prepack 会先 build）
   - `tool/call` → `tool started`（`toolId=callId`，`title=name`，不含参数）；`tool/result` → `completed`/`failed`（`summary` 仅含通用状态或错误码，不回显结果内容）。
   - `turn/start` → `turn started` +（状态变化时）`session{running}`；`turn/end` 的 DSH reason `completed/aborted/error/blocked/max-tokens/interrupted/forked` 映射为协议 `turn` 状态及 `session{idle|error}`。
   - `session/title` → `session{title}`；用户/助手消息后预览文本变化时追加 `session{lastMessagePreview}`（≤200 码点，空白归一化，空则 `null`）；`observeState` 的 `pendingInput` 含 `approval`/`question` → `awaiting_action`，只提示，不代批。
-- **发送**：`sessionController.prompt({requestId: clientMessageId, mode:'queue', content:[{type:'text',text}]})`；成功后立即合成协议用户消息（`messageId="u_<clientMessageId>"`，带 `clientMessageId`），幂等记录（文本、messageId、seq）持久化；后续 DSH `user/message`（`source.rpcId` 相同）被跳过。重复请求返回相同 202 体，不同文本 409。`pendingInput` 含审批/提问时直接 409 conflict。
+- **发送与竞态**：`sessionController.prompt({requestId: clientMessageId, mode:'queue', content:[{type:'text',text}]})`；**调用 prompt 之前**先把 clientMessageId 登记到运行时的 in-flight reservation（`MapperState.pendingClientMessageIds`），因此 DSH 在 `prompt()` 返回前就推送/落盘的原生 `user/message`（`source.rpcId` 相同）会被 mapper 跳过，不会重复。prompt 拒绝/失败时清除 reservation（不留永久去重状态，之后到达的原生消息按普通消息导入）。受理成功后：若持久日志里已有同 `clientMessageId` 的 user message（例如失败后原生消息先被导入）则**复用其 messageId/seq**，否则合成协议用户消息（`messageId="u_<clientMessageId>"`，带 `clientMessageId`）；202 返回的 messageId/seq 与最终事件流中该条 user message 始终一致。幂等记录（文本、messageId、seq）持久化；重复请求返回相同 202 体，不同文本 409；并发首请求只有一个生效（in-flight 共享）。`pendingInput` 含审批/提问时直接 409 conflict。
 - **流式**：监听 Cordis `agent/assistant-stream`（`{agent, frame}`，`agent.id` 即 sessionId），`start` 记 `turn/step`，`chunk.chunk.type==='text-delta'` 时转发协议 `delta{turnId:"turn_<n>", messageId:"a_<turn>_<step>", delta}`；`reasoning-delta` 与其他 chunk 丢弃；`end` 清除活动尝试。落定文本只以持久 `assistant/message` 为准，delta 可丢。
 - **live 导入**：`SessionHub` 启动时用 `sessionQuery.readSession` 全量补齐，再以 `sessionController.observeEvent` 接收实时事件（检测到 DSH seq 跳跃时用 readSession 补洞）；`observeState` 驱动运行/等待输入状态；`unsubscribe`/删除/超时全部清理。多连接/多订阅共享同一个 hub 与事件日志。
 
@@ -61,9 +62,29 @@ npm pack --dry-run    # 校验发布内容（prepack 会先 build）
 
 ## 5. 配对与本地辅助接口
 
-- 配对码**只在对电脑端本机的 loopback 请求 `GET/POST /v1/local/pairing` 时生成**（带 `X-DSH-Relay-Protocol: 1`），每次调用轮换旧码并返回 `{pairingUri, expiresAt, host, port, fingerprint, serverName}`；`DELETE /v1/local/pairing` 撤销当前码。仅当 `socket.remoteAddress` 为回环且 `Host` 为 `localhost`/`127.0.0.1`/`[::1]` 时允许，否则 403；可由配置 `localControl:false` 关闭，`allowPairing:false` 禁用配对。
+- 配对码**只在对电脑端本机的 loopback 请求 `GET/POST /v1/local/pairing` 时生成**（需带 `X-DSH-Relay-Protocol: 1` 与本地控制口令头 `X-DSH-Relay-Local-Token`，见下），每次调用轮换旧码并返回 `{pairingUri, expiresAt, host, port, fingerprint, serverName}`；`DELETE /v1/local/pairing` 撤销当前码。仅当 `socket.remoteAddress` 为回环、`Host` 为 `localhost`/`127.0.0.1`/`[::1]` 且口令正确时允许，否则 403（非回环来源即使带正确口令也拒绝）；可由配置 `localControl:false` 关闭（全部 404），`allowPairing:false` 禁用配对。
 - 明文配对码只在上述响应中出现，内存只保留加盐 SHA-256，不写日志、不写入 `pairing.json`。`<dataDir>/pairing.json` 只含主机/端口/指纹/名称/本地接口 URL 与配对窗口状态；`devices.json` 只存令牌哈希。`GET /v1/local/devices`、`DELETE /v1/local/devices/{id}` 用于本机设备管理（撤销会以 4403 关闭该设备所有 WS）。
 - 首次启动生成 EC P-256 自签证书并持久化（`tls/cert.pem`、`tls/key.pem` 0600）；证书缺失/损坏/过期时重新生成并**吊销全部已配对设备**（协议证书轮换要求）。
+- **本地控制口令**：首次启动（或升级后首次启动、文件缺失/格式错误时）用 CSPRNG 生成 32 字节 base64url（43 字符）secret，写入 `<dataDir>/local-control.secret`（POSIX 0600；默认数据目录位于用户 profile 下，Windows 继承用户目录 ACL）。所有 `/v1/local/*` 在现有的回环 socket + loopback Host 校验之后，还必须带恰好一个 `X-DSH-Relay-Local-Token: <secret>` 头，使用常量时间比较；缺失/错误与 Host 非法统一返回 403 `forbidden`（非回环来源即使带正确口令也拒绝）。口令不写日志、不在任何响应/pairing.json 中返回、不入库；轮换方式为停止插件后删除该文件并重启。
+- 本机获取配对 URI 的示例（PowerShell 7，在电脑本机执行；读取 secret 后带两个请求头）：
+
+  ```powershell
+  $data = Join-Path $env:DSH_HOME 'data/dsh-plugin-relay'
+  $secret = (Get-Content (Join-Path $data 'local-control.secret') -Raw).Trim()
+  $headers = @{ 'X-DSH-Relay-Protocol' = '1'; 'X-DSH-Relay-Local-Token' = $secret }
+  (Invoke-RestMethod -Method Get -Uri 'https://127.0.0.1:48765/v1/local/pairing' -Headers $headers -SkipCertificateCheck).pairingUri
+  ```
+
+  bash/curl 等价写法：
+
+  ```sh
+  curl -sk https://127.0.0.1:48765/v1/local/pairing \
+    -H 'X-DSH-Relay-Protocol: 1' \
+    -H "X-DSH-Relay-Local-Token: $(tr -d '\r\n' < "$DSH_HOME/data/dsh-plugin-relay/local-control.secret")"
+  ```
+
+  每次 GET 都会轮换当前唯一有效配对码并返回 `pairingUri`（含一次性码）；该 URI 不落日志/文件，只在本次响应中返回。设备管理：`GET/DELETE https://127.0.0.1:48765/v1/local/devices[/{id}]`，同样需要这两个头。
+- 设备撤销 **fail-closed**：`DeviceStore.revokeById/revokeAll` 在持久化失败时回滚内存中的删除并抛错，`/v1/unpair` 与本地设备撤销返回 500 `internal`，不会在未落盘时返回 204（避免重启后令牌复活）；恢复写盘后重试即可成功。
 - 若 `bindHost` 绑定到具体网卡而非 `0.0.0.0`/回环，loopback 辅助接口可能不可达，应在文档/界面提示或使用默认绑定。
 
 ## 6. 已对齐的协议修订（main 上的 protocol/v1.md）
