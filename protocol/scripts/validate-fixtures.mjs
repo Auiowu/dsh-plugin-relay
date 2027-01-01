@@ -2,6 +2,7 @@
 // DSH Relay protocol v1 契约校验：
 // 1) 所有 JSON 可解析；2) fixtures 按 manifest 通过/拒绝 JSON Schema（draft 2020-12）；
 // 3) 对关键 fixture 做 schema 无法表达的语义不变量检查；4) manifest 覆盖全部 fixture 文件。
+// 注：schema 严格（additionalProperties:false）只用于契约校验；运行时对未知字段/未知事件的容忍规则见 v1.md §9。
 // 用法：在 protocol/ 目录执行 `npm install` 后 `npm run validate`。
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -242,9 +243,11 @@ if (manifest) {
     // teamMaxParallel=null → parallelLimit.default（不支持时保持 null）。
     const resulting = { ...snapshot.settings, ...settingsPatch };
     let resolvedModelId = resulting.modelId;
+    // 传入与当前相同的 modelId 视为未变更：未给 reasoning 时保留当前 reasoning（不重置为新模型默认）。
+    const modelChanged = settingsPatch.modelId !== undefined && settingsPatch.modelId !== snapshot.settings.modelId;
     if (settingsPatch.modelId !== undefined) {
       if (!options.models.options.some((m) => m.id === settingsPatch.modelId)) fail("settings-patch.json: modelId 不在 options.models 中");
-      else if (!("reasoning" in settingsPatch)) {
+      else if (modelChanged && !("reasoning" in settingsPatch)) {
         const m = options.models.options.find((x) => x.id === settingsPatch.modelId);
         resulting.reasoning = m.reasoning.supported ? m.reasoning.defaultOptionId : null;
       }

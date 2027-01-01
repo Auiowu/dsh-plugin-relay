@@ -452,7 +452,8 @@
           "maximum": 64,
           "description": "不支持并行上限时为 null"
         }
-      }
+      },
+      "description": "已解析的会话设置；字段与 options 能力当且仅当对应（见 v1.md §5）：modelId 非 null ⇔ models.supported=true；reasoning 非 null ⇔ 当前模型 reasoning.supported=true；teamEnabled=true 仅当 team.supported=true；teamMaxParallel 非 null ⇔ team.parallelLimit.supported=true。"
     },
     "SettingsPatch": {
       "type": "object",

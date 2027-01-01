@@ -1,5 +1,10 @@
 {
   "protocolVersion": 1,
+  "notes": [
+    "schema 严格描述 v1 已知形状（additionalProperties:false），仅用于契约/fixtures 校验；运行时服务端必须先剥离/忽略请求中的未知字段再按已知字段校验，客户端必须忽略响应/事件/帧中的未知字段与未知帧类型（见 v1.md §9）。",
+    "HelloFrame.protocolVersion 的 const:1 仅描述合法的 v1 HelloFrame；运行时首帧处理顺序见 v1.md §7.1：5 s 内无完整首帧 → close 4408；JSON 非法/type 非 hello/缺字段/非整数版本 → error(invalid_request)+close 1008；type=hello 且 protocolVersion 为整数≠1 → error(version_unsupported)+close 4426。",
+    "invalid/ 下的样例用于证明 schema 拒绝；运行时错误码映射以 v1.md 为准。"
+  ],
   "cases": [
     {
       "file": "info.json",
@@ -144,12 +149,32 @@
     {
       "file": "invalid/settings-patch-empty.json",
       "schema": "rest.schema.json#/$defs/SettingsPatch",
-      "valid": false
+      "valid": false,
+      "note": "空 patch 违反 minProperties:1"
     },
     {
       "file": "invalid/ws-hello-version-2.json",
       "schema": "ws.schema.json#/$defs/HelloFrame",
-      "valid": false
+      "valid": false,
+      "note": "schema 拒绝 protocolVersion≠1；运行时整数≠1 映射为 error(version_unsupported)+close 4426（见 v1.md §7.1）"
+    },
+    {
+      "file": "invalid/message-user-failed.json",
+      "schema": "common.schema.json#/$defs/MessageEvent",
+      "valid": false,
+      "note": "user 消息的 status 必须为 complete（schema if/then 约束）"
+    },
+    {
+      "file": "invalid/ws-delta-empty.json",
+      "schema": "ws.schema.json#/$defs/DeltaFrame",
+      "valid": false,
+      "note": "delta 必须为非空字符串（minLength:1）"
+    },
+    {
+      "file": "invalid/message-request-missing-text.json",
+      "schema": "rest.schema.json#/$defs/MessageRequest",
+      "valid": false,
+      "note": "缺少必填字段 text"
     }
   ]
 }
