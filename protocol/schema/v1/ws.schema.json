@@ -31,12 +31,14 @@
           "const": "hello"
         },
         "protocolVersion": {
-          "$ref": "common.schema.json#/$defs/ProtocolVersion"
+          "$ref": "common.schema.json#/$defs/ProtocolVersion",
+          "description": "协议主版本；合法 v1 帧固定为整数 1。运行时对整数≠1 先映射为 error(version_unsupported)+close 4426，而非 invalid_request。"
         },
         "client": {
           "$ref": "#/$defs/ClientInfo"
         }
-      }
+      },
+      "description": "Schema 仅描述合法的 v1 HelloFrame（protocolVersion=1）。运行时首帧处理顺序见 v1.md §7.1：5 s 内无完整首帧 → close 4408；JSON 非法/type 非 hello/缺字段/非整数版本 → error(invalid_request)+close 1008；type=hello 且 protocolVersion 为整数≠1 → error(version_unsupported)+close 4426（不直接用 schema 拒绝结果替代错误码判定）。"
     },
     "SubscribeFrame": {
       "type": "object",

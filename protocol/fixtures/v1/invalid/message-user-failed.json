@@ -1,0 +1,10 @@
+{
+  "seq": 14,
+  "type": "message",
+  "ts": 1798761670000,
+  "messageId": "msg_u3",
+  "role": "user",
+  "content": "示例用户消息",
+  "status": "failed",
+  "clientMessageId": "c-00000000-1"
+}

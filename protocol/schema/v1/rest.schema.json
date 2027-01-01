@@ -229,9 +229,11 @@
         "text": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 16384
+          "maxLength": 16384,
+          "description": "1–16384 个 Unicode 码点；去除首尾空白后不得为空；服务端原样存储（不 trim）。"
         }
-      }
+      },
+      "description": "REST 请求体上限 128 KiB（见 v1.md §2；为 16384 个 Unicode 码点在 4 字节 UTF-8 与 JSON 转义开销下留足余量），超出返回 413 payload_too_large。"
     },
     "MessageAccepted": {
       "type": "object",
